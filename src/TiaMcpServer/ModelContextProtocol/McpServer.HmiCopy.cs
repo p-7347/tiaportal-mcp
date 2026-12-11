@@ -127,7 +127,8 @@ namespace TiaMcpServer.ModelContextProtocol
             [Description("from: first number of the series")] int from,
             [Description("to: last number of the series (inclusive)")] int to,
             [Description("replace: optional 'from=>to' pairs separated by ';' applied to every copied string, with %n%/%n2%/%n3% placeholders, e.g. 'S{1}=>S{%n%};Axis{1}=>Axis{%n%};FP{1}=>FP{%n%};Servo_1=>Servo_%n%'")] string replace = "",
-            [Description("screenNumberStart: optional screen number of the first new screen; the next ones count up by one. Empty leaves the numbers as TIA Portal gives them")] int? screenNumberStart = null)
+            [Description("screenNumberStart: optional screen number of the first new screen; the next ones count up by one. Empty leaves the numbers as TIA Portal gives them")] int? screenNumberStart = null,
+            [Description("pauseSearchIndex: switch TIA Portal's 'Search in project' off during the copies and back on after (TIA Portal then rebuilds its search index once). Default false")] bool pauseSearchIndex = false)
         {
             if (to < from)
             {
@@ -178,36 +179,40 @@ namespace TiaMcpServer.ModelContextProtocol
             var warnings = new List<string>();
             int? next = null;
 
-            for (var n = from; n <= to; n++)
+            // restored when the series ends, also when a copy fails
+            using (pauseSearchIndex ? Portal.PauseSearchIndex() : null)
             {
-                // stop before a copy that would likely run past the budget (a full servo screen takes ~25 s)
-                if (created.Count > 0 && clock.Elapsed + longest > CopyBudget)
+                for (var n = from; n <= to; n++)
                 {
-                    next = n;
-                    break;
-                }
+                    // stop before a copy that would likely run past the budget (a full servo screen takes ~25 s)
+                    if (created.Count > 0 && clock.Elapsed + longest > CopyBudget)
+                    {
+                        next = n;
+                        break;
+                    }
 
-                var name = Number(newScreenName, n);
+                    var name = Number(newScreenName, n);
 
-                if (Portal.HmiScreenExists(softwarePath, name))
-                {
-                    existing.Add(name);
-                    continue;
-                }
+                    if (Portal.HmiScreenExists(softwarePath, name))
+                    {
+                        existing.Add(name);
+                        continue;
+                    }
 
-                var number = screenNumberStart.HasValue ? (ushort?)(screenNumberStart.Value + (n - from)) : null;
-                var replacements = ParseReplacements(Number(replace, n));
+                    var number = screenNumberStart.HasValue ? (ushort?)(screenNumberStart.Value + (n - from)) : null;
+                    var replacements = ParseReplacements(Number(replace, n));
 
-                var started = clock.Elapsed;
-                var result = Guarded(nameof(CopyHmiScreens),
-                    () => Portal.WriteHmiScreenCopy(softwarePath, snapshot, name, replacements, number), oneTransaction: false);
+                    var started = clock.Elapsed;
+                    var result = Guarded(nameof(CopyHmiScreens),
+                        () => Portal.WriteHmiScreenCopy(softwarePath, snapshot, name, replacements, number), oneTransaction: false);
 
-                longest = TimeSpan.FromTicks(Math.Max(longest.Ticks, (clock.Elapsed - started).Ticks));
-                created.Add(name);
+                    longest = TimeSpan.FromTicks(Math.Max(longest.Ticks, (clock.Elapsed - started).Ticks));
+                    created.Add(name);
 
-                if (warnings.Count == 0 && result.Warnings.Count > 0)
-                {
-                    warnings.AddRange(result.Warnings);
+                    if (warnings.Count == 0 && result.Warnings.Count > 0)
+                    {
+                        warnings.AddRange(result.Warnings);
+                    }
                 }
             }
 

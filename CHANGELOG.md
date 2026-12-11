@@ -11,6 +11,9 @@
 ### Changed
 
 - `SetTechnologyObjectParameter` on an `Actor.*` parameter adds a note that these values do not connect the axis to a drive or telegram (the TO's hardware interface does); the write itself succeeds either way.
+### Added
+
+- `CopyHmiScreens` `pauseSearchIndex` (default false): switches TIA Portal's 'Search in project' setting off for the series and back on afterwards, so TIA Portal does not update its search index after every copied item (it rebuilds the index once at the end).
 
 ### Changed
 
