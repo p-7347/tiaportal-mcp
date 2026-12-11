@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- `OpenTiaProject` and `GetDevices` explain an empty result (no PLC software / no devices): TIA Portal attaches without error to a project that uses a product Openness lacks (e.g. a V21 build without the project's WinCC Unified or Safety package) and then returns empty lists. Opening such a project (`MissingProductsException`) now says which product is missing instead of 'unexpected error'.
+
 ### Changed
 
 - `CopyHmiScreen`, `CopyHmiScreens`, `CopyHmiItemStyle`, `GetHmiScreenItemProperties`, `CompareHmiScreens`, the HMI alarm backups and `GetBlockInterface` read all attributes of an object in one Openness call (`GetAttributes(names)`) instead of one call per attribute. When the batch call fails (one attribute not readable right now), the attributes are read one by one as before, so replies stay the same. Write-only attributes are no longer requested; they always failed and were left out anyway.

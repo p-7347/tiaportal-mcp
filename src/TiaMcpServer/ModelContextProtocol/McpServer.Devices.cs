@@ -113,7 +113,7 @@ namespace TiaMcpServer.ModelContextProtocol
 
                     return new ResponseDevices
                     {
-                        Message = "Devices retrieved",
+                        Message = responseList.Count > 0 ? "Devices retrieved" : "No devices found. " + Portal.EmptyProjectHint,
                         Items = responseList,
                         Meta = new JsonObject
                         {

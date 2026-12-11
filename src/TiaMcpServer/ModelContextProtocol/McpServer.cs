@@ -367,7 +367,7 @@ namespace TiaMcpServer.ModelContextProtocol
             }
             catch (Exception ex) when (ex is not McpException)
             {
-                throw new McpException($"Unexpected error opening project '{path}': {ex.Message}", ex);
+                throw new McpException(Portal.DescribeMissingProducts(ex) ?? $"Unexpected error opening project '{path}': {ex.Message}", ex);
             }
         }
 
@@ -660,7 +660,7 @@ namespace TiaMcpServer.ModelContextProtocol
             }
             catch (Exception ex) when (ex is not McpException)
             {
-                throw new McpException($"Unexpected error opening '{path}': {ex.Message}", ex);
+                throw new McpException(Portal.DescribeMissingProducts(ex) ?? $"Unexpected error opening '{path}': {ex.Message}", ex);
             }
         }
 
@@ -675,7 +675,7 @@ namespace TiaMcpServer.ModelContextProtocol
             return new ResponseOpenTiaProject
             {
                 Message = $"{opened.Message} in TIA-Portal instance {portalId}. PLC software: " +
-                          (softwarePaths.Count > 0 ? string.Join(", ", softwarePaths) : "none found"),
+                          (softwarePaths.Count > 0 ? string.Join(", ", softwarePaths) : "none found. " + Portal.EmptyProjectHint),
                 PortalId = portalId,
                 ProjectPath = path,
                 WasAlreadyConnected = wasAttached,
