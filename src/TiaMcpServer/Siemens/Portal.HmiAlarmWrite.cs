@@ -401,19 +401,19 @@ namespace TiaMcpServer.Siemens
                 values[property.Name] = PropertyText(property.GetValue(alarm)) ?? string.Empty;
             }
 
-            foreach (var info in alarm.GetAttributeInfos())
+            // Write-only attributes always fail to read; leaving them out keeps the batch read intact.
+            var names = alarm.GetAttributeInfos()
+                .Where(info => info.AccessMode != EngineeringAttributeAccessMode.None && info.AccessMode != EngineeringAttributeAccessMode.Write)
+                .Select(info => info.Name).ToList();
+            var reads = BulkAttributes.Get(alarm, names);
+
+            for (var index = 0; index < names.Count; index++)
             {
-                try
+                // Attributes that cannot be read in this state (Error set) are left out of the backup.
+                var value = reads[index].Value;
+                if (reads[index].Error == null && (value is MultilingualText || (value != null && IsPlainValue(value))))
                 {
-                    var value = alarm.GetAttribute(info.Name);
-                    if (value is MultilingualText || (value != null && IsPlainValue(value)))
-                    {
-                        values[info.Name] = PropertyText(value) ?? string.Empty;
-                    }
-                }
-                catch (Exception)
-                {
-                    // Attributes that cannot be read in this state are left out of the backup.
+                    values[names[index]] = PropertyText(value) ?? string.Empty;
                 }
             }
 

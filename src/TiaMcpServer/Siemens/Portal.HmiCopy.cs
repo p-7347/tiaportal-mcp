@@ -361,25 +361,22 @@ namespace TiaMcpServer.Siemens
             // Create for them, a new item already holds the same fixed set, so their elements' values are copied
             var partLists = PartLists(source);
 
-            foreach (var info in infos)
+            var readable = infos.Where(info => !exclude.Contains(info.Name, StringComparer.Ordinal) &&
+                                               info.AccessMode != EngineeringAttributeAccessMode.None &&
+                                               info.AccessMode != EngineeringAttributeAccessMode.Write).ToList();
+            var reads = BulkAttributes.Get(source, readable.Select(info => info.Name).ToList());
+
+            for (var index = 0; index < readable.Count; index++)
             {
-                if (exclude.Contains(info.Name, StringComparer.Ordinal) || info.AccessMode == EngineeringAttributeAccessMode.None ||
-                    info.AccessMode == EngineeringAttributeAccessMode.Write)
-                {
-                    continue;
-                }
+                var info = readable[index];
 
-                object? value;
-
-                try
-                {
-                    value = source.GetAttribute(info.Name);
-                }
-                catch (Exception ex)
+                if (reads[index].Error is Exception ex)
                 {
                     skipped.Add($"{where}.{info.Name}: not readable ({ex.Message})");
                     continue;
                 }
+
+                var value = reads[index].Value;
 
                 if (value == null)
                 {

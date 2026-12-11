@@ -136,23 +136,20 @@ namespace TiaMcpServer.Siemens
                 yield break;
             }
 
-            foreach (var info in infos.OrderBy(i => i.Name, StringComparer.Ordinal))
+            var readable = infos.Where(i => i.AccessMode != EngineeringAttributeAccessMode.None && i.AccessMode != EngineeringAttributeAccessMode.Write)
+                .OrderBy(i => i.Name, StringComparer.Ordinal).ToList();
+            var reads = BulkAttributes.Get(source, readable.Select(i => i.Name).ToList());
+
+            for (var index = 0; index < readable.Count; index++)
             {
-                if (info.AccessMode == EngineeringAttributeAccessMode.None || info.AccessMode == EngineeringAttributeAccessMode.Write)
+                var info = readable[index];
+
+                if (reads[index].Error != null)
                 {
                     continue;
                 }
 
-                object? value;
-
-                try
-                {
-                    value = source.GetAttribute(info.Name);
-                }
-                catch (Exception)
-                {
-                    continue;
-                }
+                var value = reads[index].Value;
 
                 var path = prefix + info.Name;
 
