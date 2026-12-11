@@ -101,6 +101,14 @@ namespace TiaMcpServer.ModelContextProtocol
             }
         }
 
+        // Writing 'Actor.*' (drive type, telegram, data adaption) never throws and looks applied, but
+        // it does not connect the axis to a drive: that is the axis' hardware connection in the TO
+        // configuration (Openness: AxisHardwareConnectionProvider), so the axis can stay unwired.
+        private static string ActorHint(string parameterName) =>
+            parameterName.StartsWith("Actor.", StringComparison.OrdinalIgnoreCase)
+                ? "Note: 'Actor.*' values do not connect the axis to a drive or telegram; check the drive connection in the technology object configuration ('Hardware interface'). "
+                : string.Empty;
+
         [WriteTool]
         [McpServerTool(Name = "SetTechnologyObjectParameter", Title = "Set technology object parameter", Destructive = true, Idempotent = true, OpenWorld = false),
          Description("Change one configuration parameter of a technology object in the offline project, e.g. an axis homing mode or a limit switch setting. The value is converted to the parameter's type; TIA Portal checks the range and refuses read-only parameters. Takes effect in the PLC only after compile and download")]
@@ -120,7 +128,8 @@ namespace TiaMcpServer.ModelContextProtocol
                     ParameterName = parameterName,
                     OldValue = oldValue,
                     NewValue = newValue,
-                    Message = $"'{path}' parameter '{parameterName}' changed from {oldValue ?? "empty"} to {newValue ?? "empty"}. Compile and download for the PLC to use it. {SaveHint}",
+                    Message = $"'{path}' parameter '{parameterName}' changed from {oldValue ?? "empty"} to {newValue ?? "empty"}. Compile and download for the PLC to use it. " +
+                              ActorHint(parameterName) + SaveHint,
                     Meta = OkMeta()
                 };
             });
