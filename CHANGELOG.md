@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- `Connect` and `OpenTiaProject` say plainly when TIA Portal refused Openness access (`EngineeringSecurityException`, e.g. its access prompt answered 'No'): answer the prompt with Yes / Yes to all, or check the 'Siemens TIA Openness' group. Before, this came back as an unexpected error or 'run Doctor'.
 - `CopyHmiScreen`, `CopyHmiScreens` and `SetHmiItemZOrder` now copy the rows of a tag dynamization's mapping table (`ValueConverter.MappingTable.Entries`, e.g. a button whose BackColor turns green at 1). The rows were read but never created on the copy, so the copy had the tag binding with an empty table; `CompareHmiScreens` showed the missing rows.
 
 ### Changed
