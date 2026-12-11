@@ -80,11 +80,11 @@ namespace TiaMcpServer.ModelContextProtocol
             }
             catch (PortalException pex)
             {
-                throw new McpException(PortalSelection.Describe(pex), pex);
+                throw new McpException(Portal.DescribeAccessDenied(pex) ?? PortalSelection.Describe(pex), pex);
             }
             catch (Exception ex) when (ex is not McpException)
             {
-                throw new McpException($"Unexpected error connecting to TIA-Portal: {ex.Message}", ex);
+                throw new McpException(Portal.DescribeAccessDenied(ex) ?? $"Unexpected error connecting to TIA-Portal: {ex.Message}", ex);
             }
         }
 
@@ -644,7 +644,7 @@ namespace TiaMcpServer.ModelContextProtocol
                 }
                 catch (Exception ex) when (ex is not PortalException)
                 {
-                    throw new McpException(
+                    throw new McpException(Portal.DescribeAccessDenied(ex) ??
                         "Failed to connect to TIA Portal. Run the 'Doctor' tool to check the installation and user group membership.", ex);
                 }
 
