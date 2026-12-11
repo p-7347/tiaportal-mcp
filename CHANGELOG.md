@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- `Connect` and `OpenTiaProject` say plainly when TIA Portal refused Openness access (`EngineeringSecurityException`, e.g. its access prompt answered 'No'): answer the prompt with Yes / Yes to all, or check the 'Siemens TIA Openness' group. Before, this came back as an unexpected error or 'run Doctor'.
+
 ### Changed
 
 - `CopyHmiScreen`, `CopyHmiScreens`, `CopyHmiItemStyle`, `GetHmiScreenItemProperties`, `CompareHmiScreens`, the HMI alarm backups and `GetBlockInterface` read all attributes of an object in one Openness call (`GetAttributes(names)`) instead of one call per attribute. When the batch call fails (one attribute not readable right now), the attributes are read one by one as before, so replies stay the same. Write-only attributes are no longer requested; they always failed and were left out anyway.
