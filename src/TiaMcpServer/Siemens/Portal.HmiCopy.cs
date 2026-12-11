@@ -428,7 +428,7 @@ namespace TiaMcpServer.Siemens
 
                 for (var i = 0; i < elements.Count; i++)
                 {
-                    var element = new HmiListElementSnapshot { Index = i, Name = ElementName(elements[i]) };
+                    var element = new HmiListElementSnapshot { Index = i, Name = ElementName(elements[i]), Type = elements[i].GetType() };
                     ReadAttributes(elements[i], element.Ui, $"{where}.{name}[{i}]", skipped, Math.Max(0, depth - 1), "Name");
                     list.Add(element);
                 }
@@ -634,7 +634,8 @@ namespace TiaMcpServer.Siemens
             /// these elements: a new item holds the same fixed set, so each element is found by its name
             /// (or its position when it has none) and only its values are written.
             /// </summary>
-            public void WriteList(IEngineeringObject root, string path, string name, List<HmiListElementSnapshot> elements, string where)
+            public void WriteList(IEngineeringObject root, string path, string name, List<HmiListElementSnapshot> elements, string where,
+                bool createElements = false)
             {
                 var owner = root;
                 Step = $"{where}.{path}{name}";
@@ -650,7 +651,60 @@ namespace TiaMcpServer.Siemens
                     owner = next;
                 }
 
+                if (createElements && CreateListOn(owner, name, elements, $"{where}.{path}{name}"))
+                {
+                    return;
+                }
+
                 WriteListOn(owner, name, elements, $"{where}.{path}{name}");
+            }
+
+            /// <summary>
+            /// For a list whose composition can create its elements (a mapping table's Entries): replaces the
+            /// copy's elements with new ones of the source's types, in the source's order, and writes their
+            /// values. False when the list cannot create elements; then the fixed-set copy is used.
+            /// </summary>
+            private bool CreateListOn(IEngineeringObject owner, string name, List<HmiListElementSnapshot> elements, string where)
+            {
+                if (elements.Any(e => e.Type == null) || owner.GetComposition(name) is not IEnumerable composition)
+                {
+                    return false;
+                }
+
+                var create = composition.GetType().GetMethods()
+                    .FirstOrDefault(m => m.Name == "Create" && m.IsGenericMethodDefinition && m.GetParameters().Length == 0);
+
+                if (create == null)
+                {
+                    return false;
+                }
+
+                foreach (var old in composition.OfType<object>().ToList())
+                {
+                    Step = $"{where} (delete old element)";
+                    old.GetType().GetMethod("Delete", Type.EmptyTypes)?.Invoke(old, null);
+                }
+
+                for (var i = 0; i < elements.Count; i++)
+                {
+                    Step = $"{where}[{i}] (create {elements[i].Type!.Name})";
+                    IEngineeringObject created;
+
+                    try
+                    {
+                        created = (IEngineeringObject)create.MakeGenericMethod(elements[i].Type!).Invoke(composition, null);
+                    }
+                    catch (TargetInvocationException tie) when (tie.InnerException != null)
+                    {
+                        System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(tie.InnerException).Throw();
+                        throw;
+                    }
+
+                    WriteAttributes(created, elements[i].Ui, $"{where}[{i}]");
+                }
+
+                Lists++;
+                return true;
             }
 
             private void WriteListOn(IEngineeringObject owner, string name, List<HmiListElementSnapshot> elements, string where)
@@ -746,6 +800,14 @@ namespace TiaMcpServer.Siemens
                     }
 
                     WriteAttributes(created, dynamization.Ui, $"{where}.{dynamization.PropertyName}");
+
+                    // A tag dynamization's mapping table rows (ValueConverter.MappingTable.Entries) are a list
+                    // that, unlike toolbar elements, a fresh dynamization does not have yet: create them
+                    foreach (var (path, name, elements) in ListJobs(dynamization.Ui, string.Empty))
+                    {
+                        WriteList(created, path, name, elements, $"{where}.{dynamization.PropertyName}", createElements: true);
+                    }
+
                     Dynamizations++;
                 }
             }
@@ -828,6 +890,10 @@ namespace TiaMcpServer.Siemens
     {
         public int Index { get; set; }
         public string? Name { get; set; }
+
+        /// <summary>The element's Openness type, to create it on a list that has a Create (mapping table entries).</summary>
+        public Type? Type { get; set; }
+
         public HmiUiSnapshot Ui { get; } = new HmiUiSnapshot();
     }
 

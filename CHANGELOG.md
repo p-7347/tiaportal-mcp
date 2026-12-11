@@ -5,6 +5,8 @@
 ### Fixed
 
 - `OpenTiaProject` and `GetDevices` explain an empty result (no PLC software / no devices): TIA Portal attaches without error to a project that uses a product Openness lacks (e.g. a V21 build without the project's WinCC Unified or Safety package) and then returns empty lists. Opening such a project (`MissingProductsException`) now says which product is missing instead of 'unexpected error'.
+- `Connect` and `OpenTiaProject` say plainly when TIA Portal refused Openness access (`EngineeringSecurityException`, e.g. its access prompt answered 'No'): answer the prompt with Yes / Yes to all, or check the 'Siemens TIA Openness' group. Before, this came back as an unexpected error or 'run Doctor'.
+- `CopyHmiScreen`, `CopyHmiScreens` and `SetHmiItemZOrder` now copy the rows of a tag dynamization's mapping table (`ValueConverter.MappingTable.Entries`, e.g. a button whose BackColor turns green at 1). The rows were read but never created on the copy, so the copy had the tag binding with an empty table; `CompareHmiScreens` showed the missing rows.
 
 ### Changed
 
