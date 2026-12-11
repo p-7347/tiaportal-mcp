@@ -4,6 +4,10 @@
 
 ### Changed
 
+- `SetTechnologyObjectParameter` on an `Actor.*` parameter adds a note that these values do not connect the axis to a drive or telegram (the TO's hardware interface does); the write itself succeeds either way.
+
+### Changed
+
 - `CopyHmiScreen`, `CopyHmiScreens`, `CopyHmiItemStyle`, `GetHmiScreenItemProperties`, `CompareHmiScreens`, the HMI alarm backups and `GetBlockInterface` read all attributes of an object in one Openness call (`GetAttributes(names)`) instead of one call per attribute. When the batch call fails (one attribute not readable right now), the attributes are read one by one as before, so replies stay the same. Write-only attributes are no longer requested; they always failed and were left out anyway.
 
 ### Removed
