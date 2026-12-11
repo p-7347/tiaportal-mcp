@@ -2431,7 +2431,7 @@ Use the SetHmiItemZOrder tool with these parameters:
         }
 
         [McpServerPrompt(Name = "CopyHmiScreens"), Description("Make a numbered series of WinCC Unified screens from one screen")]
-        public static string CopyHmiScreens(string softwarePath, string screenName, string newScreenName, string from, string to, string replace = "", string screenNumberStart = "")
+        public static string CopyHmiScreens(string softwarePath, string screenName, string newScreenName, string from, string to, string replace = "", string screenNumberStart = "", string pauseSearchIndex = "")
         {
             return $@"Make a numbered series of WinCC Unified screens from one screen, e.g. the screens of servo 2..60 from the screen of servo 1. %n% is the number, %n2%/%n3% the number with leading zeros. If the reply has 'nextNumber', call again with from=nextNumber.
 
@@ -2442,13 +2442,14 @@ Common parameter values:
 - from, to: first and last number
 - replace: optional 'from=>to' pairs separated by ';', e.g. 'S{{1}}=>S{{%n%}};Servo_1=>Servo_%n%'
 - screenNumberStart: optional screen number of the first new screen
+- pauseSearchIndex: optional true to switch TIA Portal's 'Search in project' off during the copies
 
 Use the CopyHmiScreens tool with these parameters:
 - softwarePath: {softwarePath}
 - screenName: {screenName}
 - newScreenName: {newScreenName}
 - from: {from}
-- to: {to}{OptionalParameter("replace", replace)}{OptionalParameter("screenNumberStart", screenNumberStart)}";
+- to: {to}{OptionalParameter("replace", replace)}{OptionalParameter("screenNumberStart", screenNumberStart)}{OptionalParameter("pauseSearchIndex", pauseSearchIndex)}";
         }
 
         [McpServerPrompt(Name = "CompareHmiScreens"), Description("Compare two WinCC Unified screens item by item")]
