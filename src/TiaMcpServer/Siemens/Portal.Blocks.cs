@@ -1099,18 +1099,19 @@ namespace TiaMcpServer.Siemens
         {
             var info = new InterfaceMember { Name = member.Name };
 
-            foreach (var attribute in member.GetAttributeInfos())
-            {
-                try
-                {
-                    var value = member.GetAttribute(attribute.Name);
+            // Write-only attributes always fail to read; leaving them out keeps the batch read intact.
+            var names = member.GetAttributeInfos()
+                .Where(a => a.AccessMode != EngineeringAttributeAccessMode.None && a.AccessMode != EngineeringAttributeAccessMode.Write)
+                .Select(a => a.Name).ToList();
+            var reads = BulkAttributes.Get(member, names);
 
-                    info.Attributes[attribute.Name] = value?.ToString() ?? string.Empty;
-                }
-                catch (Exception)
+            for (var index = 0; index < names.Count; index++)
+            {
+                // A member can advertise an attribute it cannot currently produce (Error set);
+                // skipping one attribute is better than losing the whole signature.
+                if (reads[index].Error == null)
                 {
-                    // A member can advertise an attribute it cannot currently produce; skipping
-                    // one attribute is better than losing the whole signature.
+                    info.Attributes[names[index]] = reads[index].Value?.ToString() ?? string.Empty;
                 }
             }
 

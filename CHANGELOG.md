@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- `CopyHmiScreen`, `CopyHmiScreens`, `CopyHmiItemStyle`, `GetHmiScreenItemProperties`, `CompareHmiScreens`, the HMI alarm backups and `GetBlockInterface` read all attributes of an object in one Openness call (`GetAttributes(names)`) instead of one call per attribute. When the batch call fails (one attribute not readable right now), the attributes are read one by one as before, so replies stay the same. Write-only attributes are no longer requested; they always failed and were left out anyway.
+
 ### Removed
 
 - `WhereUsed`: it called the same Openness cross reference service as `GetCrossReferences` and only flattened the result, so it was never faster; on a big DB it walked every member and stopped at its 40 s budget with an incomplete list (`MES_PLC01_FromMES`: about 52 s, 63 uses, cut off). Use `GetCrossReferences` (`maxDepth` 2 for DB members) or, for the uses of a big DB's members, `FindInCode` with a `nameFilter` (same DB: about 13-23 s, every line with its network text).
