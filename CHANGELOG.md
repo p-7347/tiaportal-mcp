@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- `CopyHmiScreen`, `CopyHmiScreens` and `SetHmiItemZOrder` now copy the rows of a tag dynamization's mapping table (`ValueConverter.MappingTable.Entries`, e.g. a button whose BackColor turns green at 1). The rows were read but never created on the copy, so the copy had the tag binding with an empty table; `CompareHmiScreens` showed the missing rows.
+
 ### Changed
 
 - `CopyHmiScreen`, `CopyHmiScreens`, `CopyHmiItemStyle`, `GetHmiScreenItemProperties`, `CompareHmiScreens`, the HMI alarm backups and `GetBlockInterface` read all attributes of an object in one Openness call (`GetAttributes(names)`) instead of one call per attribute. When the batch call fails (one attribute not readable right now), the attributes are read one by one as before, so replies stay the same. Write-only attributes are no longer requested; they always failed and were left out anyway.
