@@ -73,6 +73,12 @@ namespace TiaMcpServer.ModelContextProtocol
             {
                 Portal.GoOffline(path);
 
+                // a cache warm-up paused by the online PLC goes on now
+                if (Portal.CurrentPortalId is int id)
+                {
+                    Portal.StartCacheWarmup(id, onlyIfPausedOnline: true);
+                }
+
                 return new ResponseGoOffline
                 {
                     Message = $"Went offline from '{path}'",

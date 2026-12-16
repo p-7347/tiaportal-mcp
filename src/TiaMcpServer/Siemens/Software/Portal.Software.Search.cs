@@ -285,6 +285,41 @@ namespace TiaMcpServer.Siemens
             return text;
         }
 
+        /// <summary>
+        /// Whether ReadSearchText would answer from memory or disk without an export: the kept text
+        /// has the object's current ModifiedDate. Used by the background cache warm-up to skip
+        /// unchanged objects.
+        /// </summary>
+        private bool HasFreshSearchText(string softwarePath, string path, DateTime stamp)
+        {
+            var key = $"{CurrentPortalId}|{_project?.Path?.FullName}|{softwarePath}|{path}";
+
+            if (_searchTexts.TryGetValue(key, out var hit) && hit.Stamp == stamp)
+            {
+                return true;
+            }
+
+            try
+            {
+                var file = SearchTextFile(softwarePath, path);
+
+                if (file == null || !System.IO.File.Exists(file))
+                {
+                    return false;
+                }
+
+                // Only the header line: 'stamp|format|name|written'.
+                using var reader = new System.IO.StreamReader(file, Encoding.UTF8);
+                var header = reader.ReadLine()?.Split('|');
+
+                return header != null && header.Length >= 4 && long.TryParse(header[0], out var ticks) && ticks == stamp.Ticks;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
         private static bool IsOnlineRefusal(Exception ex)
         {
             for (var e = ex; e != null; e = e.InnerException)

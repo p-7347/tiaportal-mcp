@@ -13,6 +13,7 @@
         public bool? WithDependencies { get; set; } // preset for the 'withDependencies' tool argument
         public string? BackupPath { get; set; } // folder for the XML backups taken before delete/replace
         public string? Tools { get; set; } // optional tool name filter, see ModelContextProtocol.ToolFilter
+        public bool NoCacheWarmup { get; set; } // no background fill of the code search cache after Connect
 
         public static CliOptions ParseArgs(string[] args)
         {
@@ -88,6 +89,11 @@
                         {
                             options.BackupPath = args[++i];
                         }
+                        break;
+
+                    case "-no-cache-warmup":
+                    case "--no-cache-warmup":
+                        options.NoCacheWarmup = true;
                         break;
 
                     case "-tools":

@@ -38,6 +38,18 @@ namespace TiaMcpServer.Siemens
 
         internal void SetProgress(OperationProgress? progress) => _progress = progress;
 
+        // Requests waiting for Gate, and when the last one ended. The background cache warm-up
+        // (Portal.CacheWarmup.cs) only takes Gate when nobody waits and requests have been quiet
+        // for a moment, so a client's chain of calls is never slowed by more than one step.
+        private int _waiting;
+        private long _lastRequestEndTicks = DateTime.UtcNow.Ticks;
+
+        public int Waiting => Volatile.Read(ref _waiting);
+        public DateTime LastRequestEnd => new DateTime(Interlocked.Read(ref _lastRequestEndTicks), DateTimeKind.Utc);
+        internal void BeginWaiting() => Interlocked.Increment(ref _waiting);
+        internal void EndWaiting() => Interlocked.Decrement(ref _waiting);
+        internal void MarkRequestEnd() => Interlocked.Exchange(ref _lastRequestEndTicks, DateTime.UtcNow.Ticks);
+
         // written from the Openness thread that raises Disposed
         private volatile bool _isDisposed;
 

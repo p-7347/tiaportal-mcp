@@ -46,35 +46,54 @@ namespace TiaMcpServer.ModelContextProtocol
         public static ResponseHmiTags GetHmiTags(
             [Description("softwarePath: HMI software, e.g. 'HMI_1/HMI_RT_1'")] string softwarePath,
             [Description("tagTablePath: full path to the HMI tag table, e.g. 'Group/Subgroup/Name' (single names allowed at root level)")] string tagTablePath,
-            [Description("regexName: defines the name or regular expression to find the tag. Use empty string (default) to find all")] string regexName = "")
+            [Description("regexName: defines the name or regular expression to find the tag. Use empty string (default) to find all")] string regexName = "",
+            [Description("detail: 'compact' (default) leaves out hmiDataType equal to dataType, an empty address or comment and the usual values (accessMode SymbolicAccess, acquisitionMode CyclicOnUse, scope System, tagType Simple); 'full' returns every field as before")] string detail = "compact",
+            [Description("offset: number of matching tags to skip, for paging. Default 0")] int offset = 0,
+            [Description("limit: maximum number of tags to return (default 300); 0 returns all. 'totalCount' is the number of matches before paging")] int limit = ResponseCompaction.DefaultListLimit)
         {
             try
             {
-                var list = Portal.GetHmiTags(softwarePath, tagTablePath, regexName);
+                var full = ResponseCompaction.IsFull(detail);
+                ResponseCompaction.CheckPaging(offset, limit);
 
-                var responseList = list
+                var list = Portal.GetHmiTags(softwarePath, tagTablePath, regexName)
                     .Where(tag => tag != null)
-                    .Select(tag => new ResponseHmiTagInfo
+                    .ToList();
+                var page = ResponseCompaction.Page(list, offset, limit);
+
+                var responseList = page
+                    .Select(tag =>
                     {
-                        Name = tag.Name,
-                        DataType = tag.DataType,
-                        HmiDataType = tag.HmiDataType,
-                        Address = tag.Address,
-                        Connection = tag.Connection,
-                        PlcName = tag.PlcName,
-                        PlcTag = tag.PlcTag,
-                        AccessMode = tag.AccessMode.ToString(),
-                        AcquisitionMode = tag.AcquisitionMode.ToString(),
-                        Scope = tag.Scope.ToString(),
-                        TagType = tag.TagType.ToString(),
-                        Comment = Helper.FirstText(tag.Comment)
+                        var accessMode = tag.AccessMode.ToString();
+                        var acquisitionMode = tag.AcquisitionMode.ToString();
+                        var scope = tag.Scope.ToString();
+                        var tagType = tag.TagType.ToString();
+                        var comment = Helper.FirstText(tag.Comment);
+
+                        return new ResponseHmiTagInfo
+                        {
+                            Name = tag.Name,
+                            DataType = tag.DataType,
+                            HmiDataType = full || tag.HmiDataType != tag.DataType ? tag.HmiDataType : null,
+                            Address = full ? tag.Address : ResponseCompaction.OmitEmpty(tag.Address),
+                            Connection = tag.Connection,
+                            PlcName = tag.PlcName,
+                            PlcTag = tag.PlcTag,
+                            AccessMode = full ? accessMode : ResponseCompaction.OmitIf(accessMode, "SymbolicAccess"),
+                            AcquisitionMode = full ? acquisitionMode : ResponseCompaction.OmitIf(acquisitionMode, "CyclicOnUse"),
+                            Scope = full ? scope : ResponseCompaction.OmitIf(scope, "System"),
+                            TagType = full ? tagType : ResponseCompaction.OmitIf(tagType, "Simple"),
+                            Comment = full ? comment : ResponseCompaction.OmitEmpty(comment)
+                        };
                     })
                     .ToList();
 
                 return new ResponseHmiTags
                 {
-                    Message = $"HMI tags with regex '{regexName}' retrieved from tag table '{tagTablePath}' in '{softwarePath}'",
+                    Message = $"HMI tags with regex '{regexName}' retrieved from tag table '{tagTablePath}' in '{softwarePath}'" +
+                              ResponseCompaction.PageNote(responseList.Count, list.Count, offset),
                     Items = responseList,
+                    TotalCount = list.Count,
                     Meta = new JsonObject { ["timestamp"] = DateTime.Now, ["success"] = true }
                 };
             }

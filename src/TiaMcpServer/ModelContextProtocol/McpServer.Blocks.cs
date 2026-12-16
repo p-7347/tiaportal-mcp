@@ -69,15 +69,14 @@ namespace TiaMcpServer.ModelContextProtocol
             [Description("regexName: regular expression on the block name, matched anywhere ('G3U' also matches G3U10; ^...$ for an exact name); empty finds all")] string regexName = "",
             [Description("includeAttributes: also return every Openness attribute of each block (about 30 each; reading them is most of this tool's run time). Name, path, language and consistency come either way")] bool includeAttributes = false,
             [Description("offset: number of matching blocks to skip, for paging through a large PLC. Default 0")] int offset = 0,
-            [Description("limit: maximum number of blocks to return; 0 (default) returns all. 'totalCount' in the reply is the number of matches before paging")] int limit = 0,
-            [Description("modifiedSince: optional date/time; only blocks changed in TIA Portal after it are returned (REQUESTS.md P6). ISO 8601, e.g. '2026-10-13T09:00:00' (no offset = local time of the server PC) or '2026-10-13T00:00:00Z'. 'modifiedDate' in the reply is UTC")] string modifiedSince = "")
+            [Description("limit: maximum number of blocks to return (default 300); 0 returns all. 'totalCount' in the reply is the number of matches before paging")] int limit = ResponseCompaction.DefaultListLimit,
+            [Description("modifiedSince: optional date/time; only blocks changed in TIA Portal after it are returned (REQUESTS.md P6). ISO 8601, e.g. '2026-10-13T09:00:00' (no offset = local time of the server PC) or '2026-10-13T00:00:00Z'. 'modifiedDate' in the reply is UTC")] string modifiedSince = "",
+            [Description("detail: 'compact' (default) leaves out name (the last part of path) and usual values (memoryLayout Optimized, isConsistent true, isKnowHowProtected false); 'full' returns every field as before")] string detail = "compact")
         {
             try
             {
-                if (offset < 0 || limit < 0)
-                {
-                    throw new McpException("offset and limit must not be negative.");
-                }
+                var full = ResponseCompaction.IsFull(detail);
+                ResponseCompaction.CheckPaging(offset, limit);
 
                 var list = Portal.GetBlocks(softwarePath, regexName);
 
@@ -97,8 +96,7 @@ namespace TiaMcpServer.ModelContextProtocol
                 var matches = list?.Where(b => b != null)
                     .Where(b => since == null || AsUtc(b.ModifiedDate) > since.Value)
                     .ToList() ?? new List<PlcBlock>();
-                var page = matches.Skip(offset).Take(limit > 0 ? limit : int.MaxValue).ToList();
-                var paged = offset > 0 || (limit > 0 && matches.Count > limit);
+                var page = ResponseCompaction.Page(matches, offset, limit);
 
                 var responseList = new List<ResponseBlockInfo>();
                 foreach (var block in page)
@@ -107,18 +105,20 @@ namespace TiaMcpServer.ModelContextProtocol
                     {
                         var attributes = includeAttributes ? Helper.GetAttributeList(block, Helper.BlockFields) : null;
 
+                        var memoryLayout = Enum.GetName(typeof(MemoryLayout), block.MemoryLayout);
+
                         responseList.Add(new ResponseBlockInfo
                         {
                             Path = Portal.GetBlockPath(block),
-                            Name = block.Name,
+                            Name = full ? block.Name : null,
                             TypeName = block.GetType().Name,
                             Namespace = Helper.NullIfEmpty(block.Namespace),
                             ProgrammingLanguage = Enum.GetName(typeof(ProgrammingLanguage), block.ProgrammingLanguage),
-                            MemoryLayout = Enum.GetName(typeof(MemoryLayout), block.MemoryLayout),
-                            IsConsistent = block.IsConsistent,
+                            MemoryLayout = full ? memoryLayout : ResponseCompaction.OmitIf(memoryLayout, "Optimized"),
+                            IsConsistent = full ? block.IsConsistent : ResponseCompaction.OmitIf(block.IsConsistent, true),
                             HeaderName = Helper.NullIfEmpty(block.HeaderName),
                             ModifiedDate = block.ModifiedDate,
-                            IsKnowHowProtected = block.IsKnowHowProtected,
+                            IsKnowHowProtected = full ? block.IsKnowHowProtected : ResponseCompaction.OmitIf(block.IsKnowHowProtected, false),
                             Attributes = attributes,
                         });
                     }
@@ -130,7 +130,7 @@ namespace TiaMcpServer.ModelContextProtocol
                     {
                         Message = $"Blocks with regex '{regexName}' retrieved from '{softwarePath}'" +
                                   (since != null ? $", modified after {since.Value:yyyy-MM-dd HH:mm:ss} UTC" : string.Empty) +
-                                  (paged ? $" - returned {responseList.Count} of {matches.Count} starting at {offset}" : string.Empty),
+                                  ResponseCompaction.PageNote(responseList.Count, matches.Count, offset),
                         Items = responseList,
                         TotalCount = matches.Count,
                         Meta = new JsonObject
@@ -487,25 +487,33 @@ namespace TiaMcpServer.ModelContextProtocol
         #region source
 
         [McpServerTool(Name = "GetBlockInterface", Title = "Get block interface", ReadOnly = true, OpenWorld = false),
-         Description("List the interface members of a block with data type and attributes. Data block: every attribute TIA Portal reports, no export, works on inconsistent blocks. FB, FC, OB: read from an export (block consistent, PLC offline), names as 'Static.sDone', attributes Section, Remanence (FB: Retain, NonRetain or SetInIDB = decided in each instance DB), StartValue, Comment")]
+         Description("List the interface members of a block with data type and attributes. Data block: the attributes TIA Portal reports (detail 'compact', the default, leaves out Name/DataTypeName repeats, DefaultValue/Snapshot equal to StartValue and usual values such as ExternalAccessible True; 'full' lists all), no export, works on inconsistent blocks. FB, FC, OB: read from an export (block consistent, PLC offline), names as 'Static.sDone', attributes Section, Remanence (FB: Retain, NonRetain or SetInIDB = decided in each instance DB), StartValue, Comment")]
         public static ResponseBlockInterface GetBlockInterface(
             [Description("softwarePath: PLC software, e.g. 'PLC_1'")] string softwarePath,
-            [Description("blockPath: root-relative path of the block, e.g. '1_Tests/DB_Block_1' or '009_Servo/FB_PitchHome_Inch'")] string blockPath)
+            [Description("blockPath: root-relative path of the block, e.g. '1_Tests/DB_Block_1' or '009_Servo/FB_PitchHome_Inch'")] string blockPath,
+            [Description(ResponseCompaction.DetailDescription)] string detail = "compact",
+            [Description("offset: number of members to skip, for paging through a large block. Default 0")] int offset = 0,
+            [Description("limit: maximum number of members to return (default 300); 0 returns all. 'totalCount' is the number before paging")] int limit = ResponseCompaction.DefaultListLimit)
         {
             try
             {
+                var full = ResponseCompaction.IsFull(detail);
+                ResponseCompaction.CheckPaging(offset, limit);
+
                 var members = Portal.GetBlockInterface(softwarePath, blockPath);
+                var page = ResponseCompaction.Page(members, offset, limit);
 
                 return new ResponseBlockInterface
                 {
-                    Message = $"'{blockPath}' has {members.Count} member(s)",
+                    Message = $"'{blockPath}' has {members.Count} member(s)" + ResponseCompaction.PageNote(page.Count, members.Count, offset),
                     Path = blockPath,
-                    Items = members.Select(m => new ResponseInterfaceMember
+                    Items = page.Select(m => new ResponseInterfaceMember
                     {
                         Name = m.Name,
                         DataTypeName = m.DataTypeName,
-                        Attributes = m.Attributes
+                        Attributes = full ? m.Attributes : ResponseCompaction.CompactMemberAttributes(m.Name, m.DataTypeName, m.Attributes)
                     }).ToList(),
+                    TotalCount = members.Count,
                     Meta = Ok(new JsonObject { ["memberCount"] = members.Count })
                 };
             }

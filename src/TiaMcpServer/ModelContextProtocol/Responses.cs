@@ -103,6 +103,9 @@ namespace TiaMcpServer.ModelContextProtocol
     public class ResponseTags : ResponseMessage
     {
         public IEnumerable<ResponseTagInfo>? Items { get; set; }
+
+        /// <summary>Number of matching tags before offset/limit paging.</summary>
+        public int? TotalCount { get; set; }
     }
 
     public class ResponseConstantInfo
@@ -256,6 +259,12 @@ namespace TiaMcpServer.ModelContextProtocol
         /// can tell "still working" from "looks stuck" for themselves.
         /// </summary>
         public ResponseOperationProgress? Progress { get; set; }
+
+        /// <summary>
+        /// Background fill of the code search cache started by 'Connect' (Portal.CacheWarmup.cs):
+        /// 'running: 312/829 objects (...)', 'done: ...', 'paused: PLC online ...'. Null when none ran.
+        /// </summary>
+        public string? CacheWarmup { get; set; }
     }
 
     public class ResponseOperationProgress
@@ -638,6 +647,9 @@ namespace TiaMcpServer.ModelContextProtocol
         public string? Path { get; set; }
 
         public IEnumerable<ResponseInterfaceMember>? Items { get; set; }
+
+        /// <summary>Number of members before offset/limit paging.</summary>
+        public int? TotalCount { get; set; }
     }
 
     /// <summary>What importing one file would do.</summary>

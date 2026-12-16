@@ -66,6 +66,9 @@ namespace TiaMcpServer.ModelContextProtocol
             {
                 var attachedId = Portal.AttachPortalWithin(portalId, out _);
 
+                // fills the code search cache in the background (see Portal.CacheWarmup.cs)
+                Portal.StartCacheWarmup(attachedId);
+
                 return new ResponseConnect
                 {
                     Message = $"Connected to TIA-Portal instance {attachedId}" +
@@ -172,6 +175,7 @@ namespace TiaMcpServer.ModelContextProtocol
                         Project = state.Project,
                         Session = state.Session,
                         AllowWrite = WritePolicy.AllowWrite,
+                        CacheWarmup = Portal.DescribeCacheWarmup(state.PortalId),
                         Presets = ToolDefaults.Presets.Count == 0
                             ? null
                             : new JsonObject(ToolDefaults.Presets.Select(p =>
@@ -649,10 +653,14 @@ namespace TiaMcpServer.ModelContextProtocol
                 }
 
                 // Everything after attaching runs scoped to that instance and under its lock.
-                return await Portal.RunScopedAsync(
+                var opened = await Portal.RunScopedAsync(
                     attachedId,
                     () => new ValueTask<ResponseOpenTiaProject>(OpenAndDescribe(path, attachedId, wasAttached)),
                     cancellationToken);
+
+                Portal.StartCacheWarmup(attachedId);
+
+                return opened;
             }
             catch (PortalException pex)
             {

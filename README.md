@@ -49,6 +49,7 @@ has since diverged with its own feature set below; it no longer tracks upstream 
 | `--backup-path <path>`    | Folder for the XML backups taken before a delete or replacing import. Default `%TEMP%\tiaportal-mcp-backups`. |
 | `--with-dependencies <bool>` | Preset for the `withDependencies` argument of the `ExportSource*` tools (`true` or `false`). See below. |
 | `--tools <patterns>`      | List only the matching tools, for clients that send every tool definition with each request. Comma-separated names, `*` wildcard, `-` excludes, e.g. `"Get*,Find*,*Hmi*"` or `"-*Comfort*,-*PlcDirect,-*Device*"`. `Connect`, `GetPortals`, `GetState`, `Doctor`, `GetProject` and `GetProjectTree` always stay. Default: every tool. |
+| `--no-cache-warmup`       | Do not fill the code search cache in the background after `Connect` (see `GetState` `cacheWarmup`). Default: on. |
 
 ## HMI tags with Excel (no MCP client)
 
