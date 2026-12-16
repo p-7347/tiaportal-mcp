@@ -49,6 +49,16 @@ namespace TiaMcpServer.Siemens
             /// <summary>For NeedsBlockKindCheck: the bare name between the quotes.</summary>
             public string? BareName { get; set; }
 
+            /// <summary>
+            /// True when at least two of the calls can run in the same scan: in SCL they are not in
+            /// different branches of one IF/CASE, in LAD/FBD neither box has an EN condition. False means
+            /// every pair is in exclusive SCL branches or behind a LAD EN condition - usually intended
+            /// (e.g. one MC_MoveAbsolute instance per CASE step).
+            /// </summary>
+            public bool Unconditional { get; set; }
+
+            internal List<(List<KeyValuePair<int, int>> Branches, bool EnCondition)> CallSites { get; } = new List<(List<KeyValuePair<int, int>>, bool)>();
+
             /// <summary>'TON #"Sensor Delay"[0] x8 | NW3 x8' - one compact line.</summary>
             public string Describe()
             {
@@ -59,7 +69,14 @@ namespace TiaMcpServer.Siemens
                     sb.Append(Type).Append(' ');
                 }
 
-                sb.Append(Instance).Append(" x").Append(Calls).Append(" | ");
+                sb.Append(Instance).Append(" x").Append(Calls);
+
+                if (!Unconditional)
+                {
+                    sb.Append(" (branches/EN)");
+                }
+
+                sb.Append(" | ");
                 sb.Append(string.Join(", ", Networks.Select(n => (n.Key > 0 ? "NW" + n.Key : "code") + " x" + n.Value)));
 
                 return sb.ToString();
@@ -86,6 +103,11 @@ namespace TiaMcpServer.Siemens
             var language = string.Empty;
             var inComment = false;
 
+            // SCL IF/CASE nesting: (construct id, branch number) from the outermost construct inward
+            var branches = new List<KeyValuePair<int, int>>();
+            var caseLevels = new HashSet<int>();
+            var nextConstruct = 0;
+
             for (var i = 0; i < lines.Length; i++)
             {
                 var raw = lines[i];
@@ -96,6 +118,8 @@ namespace TiaMcpServer.Siemens
                     network = int.Parse(header.Groups[1].Value);
                     language = header.Groups[2].Value;
                     inComment = false;
+                    branches.Clear();
+                    caseLevels.Clear();
                     continue;
                 }
 
@@ -132,10 +156,19 @@ namespace TiaMcpServer.Siemens
                     continue;
                 }
 
-                var call = IsLadLanguage(language) ? ParseBoxCall(line) : ParseSclCall(line);
+                var lad = IsLadLanguage(language);
+                var popAfter = 0;
+
+                if (!lad)
+                {
+                    line = TrackBranches(line, branches, caseLevels, ref nextConstruct, out popAfter);
+                }
+
+                var call = line.Length == 0 ? null : lad ? ParseBoxCall(line) : ParseSclCall(line);
 
                 if (call == null)
                 {
+                    Pop(branches, caseLevels, popAfter);
                     continue;
                 }
 
@@ -156,6 +189,8 @@ namespace TiaMcpServer.Siemens
 
                 finding.Calls++;
                 finding.Lines.Add(i + 1);
+                finding.CallSites.Add((new List<KeyValuePair<int, int>>(branches), lad && line[0] == '['));
+                Pop(branches, caseLevels, popAfter);
 
                 var last = finding.Networks.Count - 1;
 
@@ -174,7 +209,116 @@ namespace TiaMcpServer.Siemens
                 }
             }
 
-            return order.Select(k => byKey[k]).Where(f => f.Calls > 1).ToList();
+            var repeated = order.Select(k => byKey[k]).Where(f => f.Calls > 1).ToList();
+
+            foreach (var f in repeated)
+            {
+                f.Unconditional = AnyPairRunsTogether(f.CallSites);
+            }
+
+            return repeated;
+        }
+
+        private static bool AnyPairRunsTogether(List<(List<KeyValuePair<int, int>> Branches, bool EnCondition)> sites)
+        {
+            for (var a = 0; a < sites.Count; a++)
+            {
+                for (var b = a + 1; b < sites.Count; b++)
+                {
+                    if (sites[a].EnCondition || sites[b].EnCondition)
+                    {
+                        continue;
+                    }
+
+                    var exclusive = sites[a].Branches.Any(x => sites[b].Branches.Any(y => y.Key == x.Key && y.Value != x.Value));
+
+                    if (!exclusive)
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        private static readonly Regex CaseLabel = new Regex(@"^(?:[0-9A-Za-z_#""\.]+|'[^']*')(?:\s*(?:,|\.\.)\s*(?:[0-9A-Za-z_#""\.]+|'[^']*'))*\s*:(?!=)\s*", RegexOptions.Compiled);
+
+        private static bool StartsWithWord(string line, string word) =>
+            line.StartsWith(word, StringComparison.OrdinalIgnoreCase) &&
+            (line.Length == word.Length || !(char.IsLetterOrDigit(line[word.Length]) || line[word.Length] == '_'));
+
+        /// <summary>
+        /// Updates the IF/CASE branch stack for one SCL line and returns what is left of the line to
+        /// parse for a call (a CASE label 'n:' or 'ELSE' is cut off). 'popAfter' = constructs that end on
+        /// this line, removed after the line's call is recorded.
+        /// </summary>
+        private static string TrackBranches(string line, List<KeyValuePair<int, int>> branches, HashSet<int> caseLevels, ref int nextConstruct, out int popAfter)
+        {
+            popAfter = 0;
+
+            if (StartsWithWord(line, "END_IF") || StartsWithWord(line, "END_CASE"))
+            {
+                Pop(branches, caseLevels, 1);
+                return string.Empty;
+            }
+
+            if (StartsWithWord(line, "IF"))
+            {
+                branches.Add(new KeyValuePair<int, int>(nextConstruct++, 0));
+                var then = line.IndexOf("THEN", StringComparison.OrdinalIgnoreCase);
+                var rest = then < 0 ? string.Empty : line.Substring(then + 4).Trim();
+
+                if (rest.IndexOf("END_IF", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    popAfter = 1;
+                }
+
+                return rest;
+            }
+
+            if (StartsWithWord(line, "CASE"))
+            {
+                branches.Add(new KeyValuePair<int, int>(nextConstruct++, 0));
+                caseLevels.Add(branches.Count);
+                return string.Empty;
+            }
+
+            if (branches.Count == 0)
+            {
+                return line;
+            }
+
+            var top = branches.Count - 1;
+
+            if (StartsWithWord(line, "ELSIF") || StartsWithWord(line, "ELSE"))
+            {
+                branches[top] = new KeyValuePair<int, int>(branches[top].Key, branches[top].Value + 1);
+                var then = StartsWithWord(line, "ELSIF") ? line.IndexOf("THEN", StringComparison.OrdinalIgnoreCase) : 0;
+                return then < 0 ? string.Empty : line.Substring(StartsWithWord(line, "ELSIF") ? then + 4 : 4).Trim();
+            }
+
+            if (caseLevels.Contains(branches.Count))
+            {
+                var label = CaseLabel.Match(line);
+
+                if (label.Success)
+                {
+                    branches[top] = new KeyValuePair<int, int>(branches[top].Key, branches[top].Value + 1);
+                    return line.Substring(label.Length).Trim();
+                }
+            }
+
+            return line;
+        }
+
+        private static void Pop(List<KeyValuePair<int, int>> branches, HashSet<int> caseLevels, int count)
+        {
+            for (var k = 0; k < count && branches.Count > 0; k++)
+            {
+                caseLevels.Remove(branches.Count);
+                branches.RemoveAt(branches.Count - 1);
+            }
         }
 
         private static bool IsLadLanguage(string language) =>

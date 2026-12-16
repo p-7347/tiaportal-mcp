@@ -18,8 +18,11 @@ namespace TiaMcpServer.Siemens
 
         public sealed class RepeatedInstanceScan
         {
-            /// <summary>'path | TON #"x"[0] x8 | NW3 x8', every suspect found, in block order.</summary>
+            /// <summary>'path | TON #"x"[0] x8 | NW3 x8': repeats where two calls can run in the same scan, in block order.</summary>
             public List<string> Items { get; } = new List<string>();
+
+            /// <summary>Repeats whose calls are all in exclusive SCL branches or behind a LAD EN condition (usually intended).</summary>
+            public List<string> BranchItems { get; } = new List<string>();
 
             public int BlocksTotal { get; set; }
             public int BlocksScanned { get; set; }
@@ -151,8 +154,15 @@ namespace TiaMcpServer.Siemens
                                 continue;
                             }
 
-                            withFindings.Add(index);
-                            scan.Items.Add(path + " | " + finding.Describe());
+                            if (finding.Unconditional)
+                            {
+                                withFindings.Add(index);
+                                scan.Items.Add(path + " | " + finding.Describe());
+                            }
+                            else
+                            {
+                                scan.BranchItems.Add(path + " | " + finding.Describe());
+                            }
                         }
 
                         scan.BlocksWithFindings = withFindings.Count;
