@@ -52,12 +52,13 @@ namespace TiaMcpServer.Siemens
             /// <summary>
             /// True when at least two of the calls can run in the same scan: in SCL they are not in
             /// different branches of one IF/CASE, in LAD/FBD neither box has an EN condition. False means
-            /// every pair is in exclusive SCL branches or behind a LAD EN condition - usually intended
-            /// (e.g. one MC_MoveAbsolute instance per CASE step).
+            /// every pair is in exclusive SCL branches, behind a LAD EN condition, or one of the two is a
+            /// reset call ('Execute := FALSE', 'IN := FALSE') - usually intended (one MC_MoveAbsolute per
+            /// CASE step; LAxisCtrl calls MC_MoveAbsolute with Execute FALSE, then again with the command).
             /// </summary>
             public bool Unconditional { get; set; }
 
-            internal List<(List<KeyValuePair<int, int>> Branches, bool EnCondition)> CallSites { get; } = new List<(List<KeyValuePair<int, int>>, bool)>();
+            internal List<(List<KeyValuePair<int, int>> Branches, bool EnCondition, bool Reset)> CallSites { get; } = new List<(List<KeyValuePair<int, int>>, bool, bool)>();
 
             /// <summary>'TON #"Sensor Delay"[0] x8 | NW3 x8' - one compact line.</summary>
             public string Describe()
@@ -73,7 +74,7 @@ namespace TiaMcpServer.Siemens
 
                 if (!Unconditional)
                 {
-                    sb.Append(" (branches/EN)");
+                    sb.Append(" (branches/EN/reset)");
                 }
 
                 sb.Append(" | ");
@@ -189,7 +190,7 @@ namespace TiaMcpServer.Siemens
 
                 finding.Calls++;
                 finding.Lines.Add(i + 1);
-                finding.CallSites.Add((new List<KeyValuePair<int, int>>(branches), lad && line[0] == '['));
+                finding.CallSites.Add((new List<KeyValuePair<int, int>>(branches), lad && line[0] == '[', IsResetCall(lines, i, line)));
                 Pop(branches, caseLevels, popAfter);
 
                 var last = finding.Networks.Count - 1;
@@ -219,13 +220,44 @@ namespace TiaMcpServer.Siemens
             return repeated;
         }
 
-        private static bool AnyPairRunsTogether(List<(List<KeyValuePair<int, int>> Branches, bool EnCondition)> sites)
+        private static readonly Regex TriggerArgument = new Regex(@"\b(?:Execute|IN|CLK|Enable|REQ|CU|CD|JogForward|JogBackward)\s*:=\s*([^,)]*)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+        /// <summary>A call whose trigger inputs (Execute, IN, CLK, JogForward, ...) are all a literal FALSE: it only resets the instance.</summary>
+        private static bool IsResetCall(string[] lines, int index, string first)
+        {
+            var text = new StringBuilder(first);
+
+            // SCL calls often spread their parameters over several lines
+            for (var k = index + 1; k < lines.Length && k <= index + 15 && first.IndexOf(");", StringComparison.Ordinal) < 0; k++)
+            {
+                text.Append(' ').Append(lines[k].Trim());
+
+                if (lines[k].IndexOf(");", StringComparison.Ordinal) >= 0)
+                {
+                    break;
+                }
+            }
+
+            var call = text.ToString();
+            var end = call.IndexOf(");", StringComparison.Ordinal);
+
+            var triggers = TriggerArgument.Matches(end < 0 ? call : call.Substring(0, end + 1)).Cast<Match>().ToList();
+
+            return triggers.Count > 0 && triggers.All(m =>
+            {
+                var value = m.Groups[1].Value.Trim();
+
+                return value.Equals("FALSE", StringComparison.OrdinalIgnoreCase) || value == "0";
+            });
+        }
+
+        private static bool AnyPairRunsTogether(List<(List<KeyValuePair<int, int>> Branches, bool EnCondition, bool Reset)> sites)
         {
             for (var a = 0; a < sites.Count; a++)
             {
                 for (var b = a + 1; b < sites.Count; b++)
                 {
-                    if (sites[a].EnCondition || sites[b].EnCondition)
+                    if (sites[a].EnCondition || sites[b].EnCondition || sites[a].Reset || sites[b].Reset)
                     {
                         continue;
                     }

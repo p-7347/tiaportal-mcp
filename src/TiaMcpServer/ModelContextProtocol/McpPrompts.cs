@@ -703,14 +703,14 @@ Use the FindInCode tool with these parameters:
         [McpServerPrompt(Name = "FindRepeatedInstanceCalls"), Description("Find timer, counter and FB instances that one block calls more than once")]
         public static string FindRepeatedInstanceCalls(string softwarePath, string groupPath = "", string regexName = "", string maxResults = "50", string includeBranches = "false")
         {
-            return $@"Check the PLC for instances (TON/TOF/TP, counters, R_TRIG, FB multi-instances) that one block calls more than once. Such calls share one state: eight TONs on one instance never time out. The server reads every code block itself and returns one line per suspect ('block path | type instance xN | NW3 xN'); clean blocks are only counted. Repeats whose calls all sit in different IF/CASE branches or behind a LAD EN condition (e.g. one MC_MoveAbsolute per CASE step) are only counted unless includeBranches is true. A repeat can still be intended, so treat the lines as suspects and read the networks with GetBlockSource format 'text' before calling anything a bug. If the reply has 'nextStartAt', call again with startAt=nextStartAt.
+            return $@"Check the PLC for instances (TON/TOF/TP, counters, R_TRIG, FB multi-instances) that one block calls more than once. Such calls share one state: eight TONs on one instance never time out. The server reads every code block itself and returns one line per suspect ('block path | type instance xN | NW3 xN'); clean blocks are only counted. Repeats whose calls all sit in different IF/CASE branches, behind a LAD EN condition, or are reset calls with Execute/IN := FALSE (e.g. one MC_MoveAbsolute per CASE step) are only counted unless includeBranches is true. A repeat can still be intended, so treat the lines as suspects and read the networks with GetBlockSource format 'text' before calling anything a bug. If the reply has 'nextStartAt', call again with startAt=nextStartAt.
 
 Common parameter values:
 - softwarePath: defines the path in the project structure to the software
 - groupPath: optional block group; empty scans every block
 - regexName: optional regular expression on the block name
 - maxResults: maximum number of suspect lines returned (default 50); the rest are counted in 'more'
-- includeBranches: also list repeats only in exclusive branches or behind an EN condition (default false)
+- includeBranches: also list repeats only in exclusive branches, behind an EN condition or with reset calls (default false)
 
 Use the FindRepeatedInstanceCalls tool with these parameters:
 - softwarePath: {softwarePath}
