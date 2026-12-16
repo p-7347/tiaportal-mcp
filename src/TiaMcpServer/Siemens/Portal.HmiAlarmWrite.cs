@@ -13,7 +13,7 @@ namespace TiaMcpServer.Siemens
 {
     public partial class Portal
     {
-        // Writing WinCC Unified discrete and analog alarms, and reading and importing global script
+        // Writing WinCC Unified discrete and analog alarms and alarm classes (kind 'class'), and reading and importing global script
         // modules (BACKLOG C1 alarms part, C7).
         //
         // Callers: SetHmiAlarms, DeleteHmiAlarms, GetHmiScriptModules and ImportHmiScriptModules in
@@ -69,7 +69,7 @@ namespace TiaMcpServer.Siemens
             public List<KeyValuePair<string, string>> Properties { get; set; } = new List<KeyValuePair<string, string>>();
         }
 
-        /// <param name="kind">'discrete' or 'analog'.</param>
+        /// <param name="kind">'discrete', 'analog' or 'class' (alarm classes).</param>
         /// <param name="createMissing">Create an alarm that does not exist yet; otherwise it is an error.</param>
         public HmiAlarmWriteResult SetHmiAlarms(string softwarePath, string kind, IReadOnlyList<HmiAlarmSpec> alarms, bool createMissing, string toolName)
         {
@@ -77,7 +77,7 @@ namespace TiaMcpServer.Siemens
                 () =>
                 {
                     var hmi = RequireHmiSoftware(softwarePath);
-                    var analog = IsAnalogKind(kind);
+                    var alarmKind = ParseAlarmKind(kind);
 
                     if (alarms.Count == 0)
                     {
@@ -103,10 +103,10 @@ namespace TiaMcpServer.Siemens
                             continue;
                         }
 
-                        var alarm = FindHmiAlarm(hmi, analog, name);
+                        var alarm = FindHmiAlarm(hmi, alarmKind, name);
                         if (alarm == null && !createMissing)
                         {
-                            problems.Add($"'{name}': no such {(analog ? "analog" : "discrete")} alarm (set 'createMissing' to create it)");
+                            problems.Add($"'{name}': no such {KindLabel(alarmKind)} (set 'createMissing' to create it)");
                             continue;
                         }
 
@@ -116,7 +116,7 @@ namespace TiaMcpServer.Siemens
                     // Properties of existing alarms are checked now; new ones are checked against
                     // an existing alarm of the same kind when there is one, else after creating them.
                     var sample = existing.Select(e => e.Alarm).FirstOrDefault(a => a != null)
-                        ?? (analog ? (IEngineeringObject?)hmi.AnalogAlarms.FirstOrDefault() : hmi.DiscreteAlarms.FirstOrDefault());
+                        ?? AllHmiAlarms(hmi, alarmKind).FirstOrDefault(a => !IsSystemAlarmClass(a));
 
                     foreach (var (spec, alarm) in existing)
                     {
@@ -145,7 +145,7 @@ namespace TiaMcpServer.Siemens
                     var writes = new List<(HmiAlarmSpec Spec, IEngineeringObject Alarm, bool Created)>();
                     foreach (var (spec, alarm) in existing)
                     {
-                        var target = alarm ?? (analog ? (IEngineeringObject)hmi.AnalogAlarms.Create(spec.Name.Trim()) : hmi.DiscreteAlarms.Create(spec.Name.Trim()));
+                        var target = alarm ?? CreateHmiAlarm(hmi, alarmKind, spec.Name.Trim());
                         writes.Add((spec, target, alarm == null));
                     }
 
@@ -175,7 +175,7 @@ namespace TiaMcpServer.Siemens
                             }
                             else if (!Equals(write.Before, write.Value))
                             {
-                                alarm.SetAttribute(write.Attribute, write.Value);
+                                write.Owner.SetAttribute(write.Attribute, write.Value);
                                 changed = true;
                             }
                         }
@@ -199,7 +199,7 @@ namespace TiaMcpServer.Siemens
                 () =>
                 {
                     var hmi = RequireHmiSoftware(softwarePath);
-                    var analog = IsAnalogKind(kind);
+                    var alarmKind = ParseAlarmKind(kind);
                     var regex = string.IsNullOrWhiteSpace(regexName) ? null : new Regex(regexName);
 
                     if (names.Count == 0 && regex == null)
@@ -212,10 +212,14 @@ namespace TiaMcpServer.Siemens
 
                     foreach (var name in names.Select(n => n.Trim()).Where(n => n.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase))
                     {
-                        var alarm = FindHmiAlarm(hmi, analog, name);
+                        var alarm = FindHmiAlarm(hmi, alarmKind, name);
                         if (alarm == null)
                         {
-                            problems.Add($"'{name}': no such {(analog ? "analog" : "discrete")} alarm");
+                            problems.Add($"'{name}': no such {KindLabel(alarmKind)}");
+                        }
+                        else if (IsSystemAlarmClass(alarm))
+                        {
+                            problems.Add($"'{name}': system alarm classes cannot be deleted");
                         }
                         else
                         {
@@ -225,15 +229,14 @@ namespace TiaMcpServer.Siemens
 
                     if (regex != null)
                     {
-                        IEnumerable<IEngineeringObject> all = analog ? hmi.AnalogAlarms.Cast<IEngineeringObject>() : hmi.DiscreteAlarms.Cast<IEngineeringObject>();
-                        found.AddRange(all.Where(a => regex.IsMatch(AlarmName(a)) && !found.Contains(a)));
+                        found.AddRange(AllHmiAlarms(hmi, alarmKind).Where(a => regex.IsMatch(AlarmName(a)) && !found.Contains(a) && !IsSystemAlarmClass(a)));
                     }
 
                     ThrowIfProblems(problems, "Nothing was deleted");
 
                     if (found.Count == 0)
                     {
-                        throw new PortalException(PortalErrorCode.NotFound, $"No {(analog ? "analog" : "discrete")} alarm matches '{regexName}'.");
+                        throw new PortalException(PortalErrorCode.NotFound, $"No {KindLabel(alarmKind)} matches '{regexName}'.");
                     }
 
                     var result = new HmiAlarmWriteResult();
@@ -246,7 +249,7 @@ namespace TiaMcpServer.Siemens
                     for (var i = 0; i < found.Count; i++)
                     {
                         result.Changes.Add(new HmiAlarmChange { Name = before[i].name, Action = "Deleted", Values = before[i].values });
-                        if (found[i] is HmiAnalogAlarm analogAlarm) analogAlarm.Delete(); else ((HmiDiscreteAlarm)found[i]).Delete();
+                        DeleteHmiAlarm(found[i]);
                     }
 
                     return result;
@@ -378,17 +381,109 @@ namespace TiaMcpServer.Siemens
             };
         }
 
-        private static bool IsAnalogKind(string kind)
+        private enum HmiAlarmKind
         {
-            var value = (kind ?? string.Empty).Trim();
-            if (value.Equals("analog", StringComparison.OrdinalIgnoreCase)) return true;
-            if (value.Length == 0 || value.Equals("discrete", StringComparison.OrdinalIgnoreCase)) return false;
-
-            throw new PortalException(PortalErrorCode.InvalidParams, $"Unknown alarm kind '{kind}'. Use 'discrete' or 'analog'.");
+            Discrete,
+            Analog,
+            Class
         }
 
-        private static IEngineeringObject? FindHmiAlarm(HmiSoftware hmi, bool analog, string name) =>
-            analog ? hmi.AnalogAlarms.Find(name) : hmi.DiscreteAlarms.Find(name);
+        private static HmiAlarmKind ParseAlarmKind(string kind)
+        {
+            var value = (kind ?? string.Empty).Trim();
+            if (value.Length == 0 || value.Equals("discrete", StringComparison.OrdinalIgnoreCase)) return HmiAlarmKind.Discrete;
+            if (value.Equals("analog", StringComparison.OrdinalIgnoreCase)) return HmiAlarmKind.Analog;
+            if (value.Equals("class", StringComparison.OrdinalIgnoreCase) || value.Equals("alarmclass", StringComparison.OrdinalIgnoreCase)) return HmiAlarmKind.Class;
+
+            throw new PortalException(PortalErrorCode.InvalidParams, $"Unknown alarm kind '{kind}'. Use 'discrete', 'analog' or 'class'.");
+        }
+
+        private static string KindLabel(HmiAlarmKind kind) => kind switch
+        {
+            HmiAlarmKind.Analog => "analog alarm",
+            HmiAlarmKind.Class => "alarm class",
+            _ => "discrete alarm"
+        };
+
+        private static IEngineeringObject? FindHmiAlarm(HmiSoftware hmi, HmiAlarmKind kind, string name) => kind switch
+        {
+            HmiAlarmKind.Analog => hmi.AnalogAlarms.Find(name),
+            HmiAlarmKind.Class => hmi.AlarmClasses.Find(name),
+            _ => hmi.DiscreteAlarms.Find(name)
+        };
+
+        private static IEnumerable<IEngineeringObject> AllHmiAlarms(HmiSoftware hmi, HmiAlarmKind kind) => kind switch
+        {
+            HmiAlarmKind.Analog => hmi.AnalogAlarms.Cast<IEngineeringObject>(),
+            HmiAlarmKind.Class => hmi.AlarmClasses.Cast<IEngineeringObject>(),
+            _ => hmi.DiscreteAlarms.Cast<IEngineeringObject>()
+        };
+
+        private static IEngineeringObject CreateHmiAlarm(HmiSoftware hmi, HmiAlarmKind kind, string name) => kind switch
+        {
+            HmiAlarmKind.Analog => hmi.AnalogAlarms.Create(name),
+            HmiAlarmKind.Class => hmi.AlarmClasses.Create(name),
+            _ => hmi.DiscreteAlarms.Create(name)
+        };
+
+        private static void DeleteHmiAlarm(IEngineeringObject alarm)
+        {
+            switch (alarm)
+            {
+                case HmiAnalogAlarm analog: analog.Delete(); break;
+                case HmiAlarmClass alarmClass: alarmClass.Delete(); break;
+                default: ((HmiDiscreteAlarm)alarm).Delete(); break;
+            }
+        }
+
+        /// <summary>TIA's own alarm classes (Alarm, Warning, SystemAlarm, ...): never deleted, never used as a sample.</summary>
+        private static bool IsSystemAlarmClass(IEngineeringObject? alarm)
+        {
+            try
+            {
+                return alarm is HmiAlarmClass alarmClass && alarmClass.IsSystem;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// The object that holds a property path: the alarm itself for 'Priority', its state
+        /// visuals for 'RaisedState.BackColor' (alarm classes). attribute is the last segment.
+        /// </summary>
+        private static IEngineeringObject? ResolveAlarmOwner(IEngineeringObject alarm, string path, out string attribute)
+        {
+            var parts = path.Split('.');
+            attribute = parts[parts.Length - 1].Trim();
+            var owner = alarm;
+
+            for (var index = 0; index < parts.Length - 1; index++)
+            {
+                var part = parts[index].Trim();
+                object? next = null;
+                try
+                {
+                    next = owner.GetType().GetProperties()
+                        .FirstOrDefault(p => p.Name.Equals(part, StringComparison.OrdinalIgnoreCase) && p.GetIndexParameters().Length == 0)
+                        ?.GetValue(owner);
+                }
+                catch (Exception)
+                {
+                    next = null;
+                }
+
+                if (next is not IEngineeringObject child)
+                {
+                    return null;
+                }
+
+                owner = child;
+            }
+
+            return owner;
+        }
 
         private static string AlarmName(IEngineeringObject alarm) => alarm.GetAttribute("Name") as string ?? string.Empty;
 
@@ -417,6 +512,25 @@ namespace TiaMcpServer.Siemens
                 }
             }
 
+            // Alarm classes keep their colors in four state objects (RaisedState, ...).
+            foreach (var property in alarm.GetType().GetProperties().Where(p => typeof(IEngineeringObject).IsAssignableFrom(p.PropertyType) && p.Name.EndsWith("State", StringComparison.Ordinal)))
+            {
+                try
+                {
+                    if (property.GetValue(alarm) is IEngineeringObject state)
+                    {
+                        foreach (var info in state.GetAttributeInfos().Where(i => i.AccessMode != EngineeringAttributeAccessMode.None && i.AccessMode != EngineeringAttributeAccessMode.Write))
+                        {
+                            values[$"{property.Name}.{info.Name}"] = PropertyText(state.GetAttribute(info.Name)) ?? string.Empty;
+                        }
+                    }
+                }
+                catch (Exception)
+                {
+                    // A state that cannot be read is left out of the backup.
+                }
+            }
+
             return values;
         }
 
@@ -430,6 +544,12 @@ namespace TiaMcpServer.Siemens
         {
             try
             {
+                if (attribute.Contains('.'))
+                {
+                    var owner = ResolveAlarmOwner(alarm, attribute, out var last);
+                    return owner == null ? null : PropertyText(owner.GetAttribute(last));
+                }
+
                 var property = AlarmTextProperties(alarm).FirstOrDefault(p => p.Name.Equals(attribute, StringComparison.OrdinalIgnoreCase));
                 return PropertyText(property != null ? property.GetValue(alarm) : alarm.GetAttribute(attribute));
             }
@@ -450,6 +570,43 @@ namespace TiaMcpServer.Siemens
             {
                 if (pair.Key.Equals("Name", StringComparison.OrdinalIgnoreCase))
                 {
+                    continue;
+                }
+
+                if (pair.Key.Contains('.'))
+                {
+                    var owner = ResolveAlarmOwner(alarm, pair.Key, out var last);
+                    var ownerInfo = owner?.GetAttributeInfos().FirstOrDefault(i => i.Name.Equals(last, StringComparison.OrdinalIgnoreCase));
+                    if (owner == null || ownerInfo == null)
+                    {
+                        problems.Add($"'{spec.Name}': no property '{pair.Key}' (state colors are e.g. 'RaisedState.BackColor', 'RaisedState.TextColor', 'RaisedState.Flashing')");
+                        continue;
+                    }
+
+                    if (ownerInfo.AccessMode != EngineeringAttributeAccessMode.ReadWrite)
+                    {
+                        problems.Add($"'{spec.Name}.{pair.Key}' is read-only");
+                        continue;
+                    }
+
+                    try
+                    {
+                        var ownerCurrent = owner.GetAttribute(ownerInfo.Name);
+                        writes.Add(new ItemPropertyWrite
+                        {
+                            Item = spec.Name, Path = pair.Key, Owner = owner, Attribute = ownerInfo.Name, Before = ownerCurrent,
+                            Value = ownerCurrent == null || ownerCurrent is string ? pair.Value : ConvertPropertyValue(pair.Value, ownerCurrent.GetType(), $"{spec.Name}.{pair.Key}")
+                        });
+                    }
+                    catch (PortalException pex)
+                    {
+                        problems.Add(pex.Message);
+                    }
+                    catch (Exception ex)
+                    {
+                        problems.Add($"'{spec.Name}.{pair.Key}': not readable ({ex.Message})");
+                    }
+
                     continue;
                 }
 

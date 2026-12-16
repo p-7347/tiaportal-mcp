@@ -315,13 +315,42 @@ namespace TiaMcpServer.ModelContextProtocol
                 : $"#{color.A:X2}{color.R:X2}{color.G:X2}{color.B:X2}";
         }
 
-        [McpServerTool(Name = "GetHmiTextLists", Title = "Get HMI text lists", ReadOnly = true, OpenWorld = false), Description("Get a list of text list names from a device's HMI software (Unified Comfort/Advanced Panels only). Names only - this Openness version has no way to read individual text list entries/values.")]
+        [McpServerTool(Name = "GetHmiTextLists", Title = "Get HMI text lists", ReadOnly = true, OpenWorld = false), Description("Use to list the text lists of a WinCC Unified HMI and, with includeEntries, their entries (value or range and text per language). Without includeEntries only the names are returned, as before")]
         public static ResponseHmiTextLists GetHmiTextLists(
             [Description("softwarePath: HMI software, e.g. 'HMI_1/HMI_RT_1'")] string softwarePath,
-            [Description("regexName: defines the name or regular expression to find the text list. Use empty string (default) to find all")] string regexName = "")
+            [Description("regexName: defines the name or regular expression to find the text list. Use empty string (default) to find all")] string regexName = "",
+            [Description("includeEntries: also read each list's entries and settings (default false: names only). Narrow with regexName; the entries come from a text list export, which takes a few seconds")] bool includeEntries = false,
+            [Description("limit: with includeEntries, most entries returned per list (default 300; 0 = all). 'entryCount' always gives the full number")] int limit = ResponseCompaction.DefaultListLimit)
         {
             try
             {
+                if (includeEntries)
+                {
+                    ResponseCompaction.CheckPaging(0, limit);
+                    var content = Portal.GetHmiTextListEntries(softwarePath, regexName, limit);
+                    var cut = content.Lists.Where(l => l.EntryCount > (l.Entries?.Count ?? 0)).Select(l => l.Name).ToList();
+                    var missing = content.Lists.Where(l => l.Entries == null).Select(l => l.Name).ToList();
+
+                    return new ResponseHmiTextLists
+                    {
+                        Message = $"{content.Lists.Count} HMI text list(s) with entries from '{softwarePath}'" +
+                                  (cut.Count > 0 ? $"; entries cut at {limit} for {string.Join(", ", cut.Take(10))} (limit 0 returns all)" : string.Empty) +
+                                  (missing.Count > 0 ? $"; no entries found for {string.Join(", ", missing.Take(10))}{(missing.Count > 10 ? ", ..." : string.Empty)}" : string.Empty),
+                        Items = content.Lists.Select(l => new ResponseHmiTextListInfo
+                        {
+                            Name = l.Name,
+                            Attributes = l.Attributes?.Count > 0 ? l.Attributes : null,
+                            EntryCount = l.EntryCount,
+                            Entries = l.Entries,
+                            Source = l.Source
+                        }).ToList(),
+                        ExportFiles = content.ExportFiles.Count > 0 ? content.ExportFiles : null,
+                        ExportText = content.ExportText,
+                        Notes = content.Notes.Count > 0 ? content.Notes : null,
+                        Meta = new JsonObject { ["timestamp"] = DateTime.Now, ["success"] = true }
+                    };
+                }
+
                 var list = Portal.GetHmiTextLists(softwarePath, regexName);
 
                 var responseList = list

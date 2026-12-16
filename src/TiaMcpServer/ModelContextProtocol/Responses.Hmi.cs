@@ -107,11 +107,20 @@ namespace TiaMcpServer.ModelContextProtocol
     public class ResponseHmiTextListInfo
     {
         public string? Name { get; set; }
+
+        // Only with includeEntries; null (left out of the reply) otherwise.
+        public Dictionary<string, string>? Attributes { get; set; }
+        public int? EntryCount { get; set; }
+        public List<Dictionary<string, string>>? Entries { get; set; }
+        public string? Source { get; set; }
     }
 
     public class ResponseHmiTextLists : ResponseMessage
     {
         public IEnumerable<ResponseHmiTextListInfo>? Items { get; set; }
+        public List<string>? ExportFiles { get; set; }
+        public string? ExportText { get; set; }
+        public List<string>? Notes { get; set; }
     }
 
     public class ResponseHmiScreenItems : ResponseMessage

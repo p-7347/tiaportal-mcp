@@ -14,11 +14,11 @@ namespace TiaMcpServer.ModelContextProtocol
     {
         // WinCC Unified alarm writing and global script modules; see Portal.HmiAlarmWrite.cs.
 
-        private const string HmiAlarmKindDescription = "kind: 'discrete' (default) or 'analog'";
+        private const string HmiAlarmKindDescription = "kind: 'discrete' (default), 'analog', or 'class' for alarm classes (properties e.g. Priority, StateMachine, Log, 'RaisedState.BackColor' = '#FF0000'; TIA's system classes cannot be deleted)";
 
         [WriteTool]
         [McpServerTool(Name = "SetHmiAlarms", Title = "Create or change HMI alarms", Destructive = true, OpenWorld = false),
-         Description("Use to create or change WinCC Unified discrete or analog alarms, one or many per call: texts (all project languages), class, trigger tag and bit, priority, area or any other property by its Openness name (as 'GetHmiDiscreteAlarms'/'GetHmiAnalogAlarms' list them). All entries are checked first; nothing changes when one is wrong. Previous values go to a .json backup")]
+         Description("Use to create or change WinCC Unified discrete or analog alarms or alarm classes, one or many per call: texts (all project languages), class, trigger tag and bit, priority, area or any other property by its Openness name (as 'GetHmiDiscreteAlarms'/'GetHmiAnalogAlarms' list them). All entries are checked first; nothing changes when one is wrong. Previous values go to a .json backup")]
         public static ResponseHmiAlarmWrite SetHmiAlarms(
             [Description(HmiPathDescription)] string softwarePath,
             [Description("alarms: JSON array, one object per alarm with 'name' and the properties to set, e.g. '[{\"name\":\"Alarm_U1_Door\",\"EventText\":\"Unit 1 door open\",\"AlarmClass\":\"Alarm\",\"RaisedStateTag\":\"HMI_Alarm_Word_1\",\"RaisedStateTagBitNumber\":3}]'")] string alarms,
@@ -44,7 +44,7 @@ namespace TiaMcpServer.ModelContextProtocol
 
         [WriteTool]
         [McpServerTool(Name = "DeleteHmiAlarms", Title = "Delete HMI alarms", Destructive = true, Idempotent = false, OpenWorld = false),
-         Description("Delete WinCC Unified discrete or analog alarms by name and/or regular expression. Every name is checked first and nothing is deleted when one does not exist. The deleted alarms' properties are saved as a .json backup")]
+         Description("Delete WinCC Unified discrete or analog alarms or alarm classes by name and/or regular expression. Every name is checked first and nothing is deleted when one does not exist. The deleted alarms' properties are saved as a .json backup")]
         public static ResponseHmiAlarmWrite DeleteHmiAlarms(
             [Description(HmiPathDescription)] string softwarePath,
             [Description("alarmNames: alarm names separated by commas or line breaks. May be empty when 'regexName' is given")] string alarmNames = "",

@@ -8,6 +8,9 @@
 
 ### Added
 
+- `SetHmiAlarms` / `DeleteHmiAlarms` take `kind` `class`: create, change and delete WinCC Unified alarm classes (priority, state machine, log, and the state colors as `RaisedState.BackColor`, `RaisedState.TextColor`, `RaisedState.Flashing`, likewise for `AcknowledgedState`, `ClearedState`, `AcknowledgedClearedState`). TIA's own system classes are never deleted. The backup includes the state colors (BACKLOG C1).
+- `GetHmiTextLists` `includeEntries`: each list's settings and entries (value or range, text per language). V20 has no entry object, so the entries come from the text list export, read back in the server; `limit` caps the entries per list (default 300, `entryCount` gives the full number). Without `includeEntries` the reply is the same as before (BACKLOG C1).
+- `CompileSoftware` compiles HMI software too (BACKLOG C4): the HMI software's own compile service when TIA offers one, otherwise its device (hardware and software); the reply says which (`compiledTarget`). For an HMI it returns only errors and warnings, at most 300; new optional arguments `messages` (`all`/`problems`) and `limit`. A PLC compile replies as before.
 - Background warm-up of the code search cache: after `Connect`, `OpenTiaProject` (and `GoOffline` when it was paused by an online PLC) the server exports, one object at a time, every block and PLC data type whose kept search text is missing or older than the object, so the first `FindInCode` / `FindRepeatedInstanceCalls` over a whole PLC no longer waits for about 8 minutes of exports. It takes a step only when no request waits and requests have been quiet for 2 s, so a request waits at most for one export. It stops on disconnect, another project, or an online PLC. `GetState` shows it in `cacheWarmup`; `--no-cache-warmup` turns it off.
 
 ### Fixed
