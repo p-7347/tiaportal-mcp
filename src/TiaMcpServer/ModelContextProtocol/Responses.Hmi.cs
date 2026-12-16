@@ -31,6 +31,9 @@ namespace TiaMcpServer.ModelContextProtocol
     public class ResponseHmiTags : ResponseMessage
     {
         public IEnumerable<ResponseHmiTagInfo>? Items { get; set; }
+
+        /// <summary>Number of matching tags before offset/limit paging.</summary>
+        public int? TotalCount { get; set; }
     }
 
     public class ResponseHmiScreenInfo

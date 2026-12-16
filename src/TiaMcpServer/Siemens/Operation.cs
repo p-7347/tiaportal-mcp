@@ -83,6 +83,19 @@ namespace TiaMcpServer.Siemens
         /// Prefer <see cref="Run{T}"/> for new code; this exists so those methods can adopt the
         /// shared lock and logging without changing their signature.
         /// </summary>
+        /// <summary>
+        /// Runs a body under the shared Openness lock without logging or decorating its exceptions.
+        /// For background work (the cache warm-up) where a refused export is normal and the caller
+        /// decides what to do with the exception.
+        /// </summary>
+        internal static T RunQuiet<T>(Func<T> body)
+        {
+            lock (Gate)
+            {
+                return body();
+            }
+        }
+
         internal static bool TryRun(ILogger? logger, string operation, Action body)
         {
             lock (Gate)

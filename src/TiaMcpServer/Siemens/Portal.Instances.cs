@@ -246,7 +246,19 @@ namespace TiaMcpServer.Siemens
                 return await action().ConfigureAwait(false);
             }
 
-            if (!await context.Gate.WaitAsync(GateTimeout, cancellationToken).ConfigureAwait(false))
+            bool entered;
+            context.BeginWaiting();
+
+            try
+            {
+                entered = await context.Gate.WaitAsync(GateTimeout, cancellationToken).ConfigureAwait(false);
+            }
+            finally
+            {
+                context.EndWaiting();
+            }
+
+            if (!entered)
             {
                 var progress = context.Progress;
                 var detail = progress != null
@@ -276,6 +288,7 @@ namespace TiaMcpServer.Siemens
             finally
             {
                 _scoped.Value = null;
+                context.MarkRequestEnd();
                 context.Gate.Release();
             }
         }

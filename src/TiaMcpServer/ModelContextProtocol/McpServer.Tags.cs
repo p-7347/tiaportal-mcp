@@ -77,16 +77,24 @@ namespace TiaMcpServer.ModelContextProtocol
         public static ResponseTags GetTags(
             [Description("softwarePath: PLC software, e.g. 'PLC_1'")] string softwarePath,
             [Description("tagTablePath: optional root-relative tag table path; empty searches every tag table")] string tagTablePath = "",
-            [Description("regexName: optional regular expression to filter the tag names")] string regexName = "")
+            [Description("regexName: optional regular expression to filter the tag names")] string regexName = "",
+            [Description("detail: 'compact' (default) leaves out path when it is just tableName/name, an empty comment and the usual values (externalAccessible/Visible/Writable true, isSafety false); 'full' returns every field as before")] string detail = "compact",
+            [Description("offset: number of matching tags to skip, for paging. Default 0")] int offset = 0,
+            [Description("limit: maximum number of tags to return (default 300); 0 returns all. 'totalCount' is the number of matches before paging")] int limit = ResponseCompaction.DefaultListLimit)
         {
             try
             {
+                var full = ResponseCompaction.IsFull(detail);
+                ResponseCompaction.CheckPaging(offset, limit);
+
                 var tags = Portal.GetTags(softwarePath, tagTablePath, regexName);
+                var page = ResponseCompaction.Page(tags, offset, limit);
 
                 return new ResponseTags
                 {
-                    Message = $"{tags.Count} tag(s) retrieved from '{softwarePath}'",
-                    Items = tags.Select(ToTagInfo).ToList(),
+                    Message = $"{tags.Count} tag(s) retrieved from '{softwarePath}'" + ResponseCompaction.PageNote(page.Count, tags.Count, offset),
+                    Items = page.Select(t => full ? ToTagInfo(t) : Compact(ToTagInfo(t))).ToList(),
+                    TotalCount = tags.Count,
                     Meta = Ok(new JsonObject { ["totalTags"] = tags.Count })
                 };
             }
@@ -238,6 +246,23 @@ namespace TiaMcpServer.ModelContextProtocol
             ExternalWritable = tag.ExternalWritable,
             IsSafety = tag.IsSafety
         };
+
+        /// <summary>GetTags 'compact': fields that repeat another field or hold their usual value left out.</summary>
+        private static ResponseTagInfo Compact(ResponseTagInfo info)
+        {
+            if (info.TableName != null && info.Path == $"{info.TableName}/{info.Name}")
+            {
+                info.Path = null;
+            }
+
+            info.Comment = ResponseCompaction.OmitEmpty(info.Comment);
+            info.ExternalAccessible = ResponseCompaction.OmitIf(info.ExternalAccessible, true);
+            info.ExternalVisible = ResponseCompaction.OmitIf(info.ExternalVisible, true);
+            info.ExternalWritable = ResponseCompaction.OmitIf(info.ExternalWritable, true);
+            info.IsSafety = ResponseCompaction.OmitIf(info.IsSafety, false);
+
+            return info;
+        }
 
         /// <summary>Standard Meta envelope, optionally merged with extra fields.</summary>
         private static JsonObject Ok(JsonObject? extra = null)

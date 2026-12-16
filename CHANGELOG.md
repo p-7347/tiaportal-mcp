@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Changed (smaller replies, approved 2026-12-16)
+
+- `GetBlocks`, `GetBlockInterface`, `GetTags` and `GetHmiTags` reply in a compact form by default and return at most 300 items per call with `totalCount` and a note on the next `offset`. Compact leaves out fields that repeat another field or hold their usual value (e.g. a DB member's `ExternalAccessible` True, `Snapshot`/`DefaultValue` equal to `StartValue`, a block's `name` already at the end of its `path`, an HMI tag's `accessMode` SymbolicAccess). New optional argument `detail`: `full` gives every field as before; `limit` 0 returns everything as before. Measured on a 574-block PLC: `GetTags` 955k characters (refused by the client) -> 300 tags per page at about 110 characters each; `GetBlockInterface` of a 308-member DB 93k -> 37k; `GetBlocks` 219k -> about 45k per 300-block page.
+
+### Added
+
+- Background warm-up of the code search cache: after `Connect`, `OpenTiaProject` (and `GoOffline` when it was paused by an online PLC) the server exports, one object at a time, every block and PLC data type whose kept search text is missing or older than the object, so the first `FindInCode` / `FindRepeatedInstanceCalls` over a whole PLC no longer waits for about 8 minutes of exports. It takes a step only when no request waits and requests have been quiet for 2 s, so a request waits at most for one export. It stops on disconnect, another project, or an online PLC. `GetState` shows it in `cacheWarmup`; `--no-cache-warmup` turns it off.
+
 ### Fixed
 
 - `OpenTiaProject` and `GetDevices` explain an empty result (no PLC software / no devices): TIA Portal attaches without error to a project that uses a product Openness lacks (e.g. a V21 build without the project's WinCC Unified or Safety package) and then returns empty lists. Opening such a project (`MissingProductsException`) now says which product is missing instead of 'unexpected error'.
