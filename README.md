@@ -142,7 +142,7 @@ a change summary.
 
 ## Tools
 
-191 tools total. Read-only/ungated tools (101) are always available; `--tools` can list fewer.
+192 tools total. Read-only/ungated tools (102) are always available; `--tools` can list fewer.
 
 | Area                          | Tools                                                                                                                                                                                                  |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -167,7 +167,7 @@ a change summary.
 | Type documents (V21+)         | `ExportTypeAsDocuments`, `ExportTypesAsDocuments`                                                                                                                                                      |
 | HMI, WinCC Unified (read)     | `GetHmiTagTables`, `GetHmiTags`, `GetHmiScreens`, `GetHmiScreenItems`, `GetHmiDynamizations`, `GetHmiDiscreteAlarms`, `GetHmiAnalogAlarms`, `GetHmiAlarmClasses`, `GetHmiTextLists`, `CompareHmiScreens`, `GetHmiTagUsage`, `GetHmiScreenItemProperties`, `GetHmiScriptModules`                                      |
 | HMI, classic WinCC (read)     | `GetComfortScreens`, `GetComfortScreenItems` (Comfort/Basic panels; items read from an XML export of the screen)                                                                                        |
-| Understand and read (comfort) | `GetPlcSummary`, `ResolveObjectPath`, `FindInCode`, `GetBlockSource`, `GetNetworkSource`, `GetTypeSource`, `PreviewImport`, `OpenTiaProject`, `ExportPlcAsDocuments`, `CompareExports`, `SearchExports`    |
+| Understand and read (comfort) | `GetPlcSummary`, `ResolveObjectPath`, `FindInCode`, `FindRepeatedInstanceCalls`, `GetBlockSource`, `GetNetworkSource`, `GetTypeSource`, `PreviewImport`, `OpenTiaProject`, `ExportPlcAsDocuments`, `CompareExports`, `SearchExports`    |
 
 Write tools (85) require `--allow-write` (see [Write mode](#write-mode) for the handful that
 don't, and why).
