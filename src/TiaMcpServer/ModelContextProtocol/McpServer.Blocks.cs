@@ -71,11 +71,13 @@ namespace TiaMcpServer.ModelContextProtocol
             [Description("offset: number of matching blocks to skip, for paging through a large PLC. Default 0")] int offset = 0,
             [Description("limit: maximum number of blocks to return (default 300); 0 returns all. 'totalCount' in the reply is the number of matches before paging")] int limit = ResponseCompaction.DefaultListLimit,
             [Description("modifiedSince: optional date/time; only blocks changed in TIA Portal after it are returned (REQUESTS.md P6). ISO 8601, e.g. '2026-10-13T09:00:00' (no offset = local time of the server PC) or '2026-10-13T00:00:00Z'. 'modifiedDate' in the reply is UTC")] string modifiedSince = "",
-            [Description("detail: 'compact' (default) leaves out name (the last part of path) and usual values (memoryLayout Optimized, isConsistent true, isKnowHowProtected false); 'full' returns every field as before")] string detail = "compact")
+            [Description("detail: 'compact' (default) leaves out name (the last part of path) and usual values (memoryLayout Optimized, isConsistent true, isKnowHowProtected false); 'full' returns every field as before")] string detail = "compact",
+            [Description(ResponseCompaction.FormatDescription)] string format = "json")
         {
             try
             {
                 var full = ResponseCompaction.IsFull(detail);
+                var csv = ResponseCompaction.IsCsv(format);
                 ResponseCompaction.CheckPaging(offset, limit);
 
                 var list = Portal.GetBlocks(softwarePath, regexName);
@@ -131,7 +133,8 @@ namespace TiaMcpServer.ModelContextProtocol
                         Message = $"Blocks with regex '{regexName}' retrieved from '{softwarePath}'" +
                                   (since != null ? $", modified after {since.Value:yyyy-MM-dd HH:mm:ss} UTC" : string.Empty) +
                                   ResponseCompaction.PageNote(responseList.Count, matches.Count, offset),
-                        Items = responseList,
+                        Items = csv ? null : responseList,
+                        Csv = csv ? BlocksCsv(responseList) : null,
                         TotalCount = matches.Count,
                         Meta = new JsonObject
                         {
@@ -150,6 +153,18 @@ namespace TiaMcpServer.ModelContextProtocol
                 throw new McpException($"Unexpected error retrieving blocks with regex '{regexName}' in '{softwarePath}': {ex.Message}", ex);
             }
         }
+
+        /// <summary>GetBlocks format 'csv': the same fields as the JSON items; with includeAttributes each attribute is a column.</summary>
+        private static string BlocksCsv(IEnumerable<ResponseBlockInfo> items) => ResponseCompaction.ToCsv(
+            new[] { "path", "name", "typeName", "namespace", "programmingLanguage", "memoryLayout", "isConsistent", "headerName", "modifiedDate", "isKnowHowProtected" },
+            items.Select(b => (new string?[]
+            {
+                b.Path, b.Name, b.TypeName, b.Namespace, b.ProgrammingLanguage, b.MemoryLayout, b.IsConsistent?.ToString(), b.HeaderName,
+                b.ModifiedDate.HasValue ? AsUtc(b.ModifiedDate.Value).ToString("o") : null, b.IsKnowHowProtected?.ToString()
+            }, (IDictionary<string, string>?)b.Attributes?
+                .Where(a => a.Name != null)
+                .GroupBy(a => a.Name!)
+                .ToDictionary(g => g.Key, g => g.First().Value?.ToString() ?? g.First().Error ?? string.Empty))));
 
         // Openness reports ModifiedDate in UTC; an Unspecified kind is taken as UTC too.
         private static DateTime AsUtc(DateTime value) =>

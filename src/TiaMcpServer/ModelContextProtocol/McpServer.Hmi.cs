@@ -49,11 +49,13 @@ namespace TiaMcpServer.ModelContextProtocol
             [Description("regexName: defines the name or regular expression to find the tag. Use empty string (default) to find all")] string regexName = "",
             [Description("detail: 'compact' (default) leaves out hmiDataType equal to dataType, an empty address or comment and the usual values (accessMode SymbolicAccess, acquisitionMode CyclicOnUse, scope System, tagType Simple); 'full' returns every field as before")] string detail = "compact",
             [Description("offset: number of matching tags to skip, for paging. Default 0")] int offset = 0,
-            [Description("limit: maximum number of tags to return (default 300); 0 returns all. 'totalCount' is the number of matches before paging")] int limit = ResponseCompaction.DefaultListLimit)
+            [Description("limit: maximum number of tags to return (default 300); 0 returns all. 'totalCount' is the number of matches before paging")] int limit = ResponseCompaction.DefaultListLimit,
+            [Description(ResponseCompaction.FormatDescription)] string format = "json")
         {
             try
             {
                 var full = ResponseCompaction.IsFull(detail);
+                var csv = ResponseCompaction.IsCsv(format);
                 ResponseCompaction.CheckPaging(offset, limit);
 
                 var list = Portal.GetHmiTags(softwarePath, tagTablePath, regexName)
@@ -92,7 +94,16 @@ namespace TiaMcpServer.ModelContextProtocol
                 {
                     Message = $"HMI tags with regex '{regexName}' retrieved from tag table '{tagTablePath}' in '{softwarePath}'" +
                               ResponseCompaction.PageNote(responseList.Count, list.Count, offset),
-                    Items = responseList,
+                    Items = csv ? null : responseList,
+                    Csv = csv
+                        ? ResponseCompaction.ToCsv(
+                            new[] { "name", "dataType", "hmiDataType", "address", "connection", "plcName", "plcTag", "accessMode", "acquisitionMode", "scope", "tagType", "comment" },
+                            responseList.Select(t => new string?[]
+                            {
+                                t.Name, t.DataType, t.HmiDataType, t.Address, t.Connection, t.PlcName, t.PlcTag,
+                                t.AccessMode, t.AcquisitionMode, t.Scope, t.TagType, t.Comment
+                            }))
+                        : null,
                     TotalCount = list.Count,
                     Meta = new JsonObject { ["timestamp"] = DateTime.Now, ["success"] = true }
                 };
