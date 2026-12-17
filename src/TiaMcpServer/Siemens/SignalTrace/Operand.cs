@@ -59,7 +59,14 @@ namespace TiaMcpServer.Siemens.SignalTrace
             int n = Math.Min(Parts.Count, target.Parts.Count);
             for (int i = 0; i < n; i++)
             {
-                if (!PartEquals(Parts[i], target.Parts[i], ref fuzzy)) return 0;
+                if (PartEquals(Parts[i], target.Parts[i], ref fuzzy)) continue;
+                // whole array vs one element: 'arr' covers 'arr[5]' (and the other way round)
+                SplitIndex(Parts[i], out var an, out var ai);
+                SplitIndex(target.Parts[i], out var bn, out var bi);
+                if (!string.Equals(an, bn, StringComparison.OrdinalIgnoreCase)) return 0;
+                if (ai == null && bi != null && i == Parts.Count - 1) return 2;
+                if (ai != null && bi == null && i == target.Parts.Count - 1) return 3;
+                return 0;
             }
             if (Parts.Count == target.Parts.Count) return 1;
             return Parts.Count < target.Parts.Count ? 2 : 3;

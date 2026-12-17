@@ -123,7 +123,12 @@ namespace TiaMcpServer.Siemens.SignalTrace
                 }
                 // the callee writes #<param>.<rest of target>
                 var rest = target.Parts.Skip(actual.Parts.Count);
-                var localTarget = Operand.Local(new[] { kv.Key }.Concat(rest));
+                string head = kv.Key;
+                // a whole array wired in ('arr' for target 'arr[5]'): keep the element index on the parameter
+                Operand.SplitIndex(actual.Parts[actual.Parts.Count - 1], out _, out var ai);
+                Operand.SplitIndex(target.Parts[actual.Parts.Count - 1], out _, out var ti);
+                if (ai == null && ti != null) head += "[" + ti + "]";
+                var localTarget = Operand.Local(new[] { head }.Concat(rest));
                 // substitution inside callee: every wired parameter -> caller actual (mapped into caller's terms)
                 var inner = new Dictionary<string, Operand>(StringComparer.OrdinalIgnoreCase);
                 foreach (var a in call.Actuals) inner[a.Key] = MapOperand(a.Value, subst);

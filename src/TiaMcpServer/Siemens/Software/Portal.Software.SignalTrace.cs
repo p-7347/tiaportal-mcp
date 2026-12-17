@@ -42,7 +42,7 @@ namespace TiaMcpServer.Siemens
 
             public long Stamp { get; }
 
-            /// <summary>A BlockModel, or null-like marker string for a block without code networks.</summary>
+            /// <summary>A BlockModel; an empty string for a block without code networks; else the reason TIA refused its export.</summary>
             public object Model { get; }
         }
 
@@ -171,6 +171,11 @@ namespace TiaMcpServer.Siemens
 
             if (_traceModels.TryGetValue(key, out var hit) && hit.Stamp == stamp)
             {
+                if (hit.Model is string refused && refused.Length > 0)
+                {
+                    throw new PortalException(PortalErrorCode.ExportFailed, refused);
+                }
+
                 return hit.Model as BlockModel;
             }
 
@@ -211,6 +216,13 @@ namespace TiaMcpServer.Siemens
                     result.Stale++;
                     xml = onDisk.Value.Xml;
                     goto parse;
+                }
+                catch (Exception ex) when (!IsOnlineRefusal(ex))
+                {
+                    // e.g. an F-block or know-how protected block: TIA refuses its export every time,
+                    // so keep the reason until the block changes instead of exporting it again.
+                    _traceModels[key] = new TraceModelEntry(stamp, ex.Message.Replace("\r\n\r\n", " ").Replace("\r\n", " "));
+                    throw;
                 }
 
                 if (file != null)
