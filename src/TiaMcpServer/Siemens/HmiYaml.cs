@@ -7,14 +7,21 @@ namespace TiaMcpServer.Siemens
     /// <summary>
     /// Reads the indentation-only YAML that TIA Portal writes for WinCC Unified exports
     /// (text lists: '*.hmi.yml'): 'key: value' and 'key:' lines, nested by indentation, '#'
-    /// comment lines. No flow style, anchors or block scalars are expected; a line this reader
-    /// does not understand is kept as a value of its parent so nothing is silently lost.
+    /// comment lines, '- value' sequence items (also at the same indentation as their key, as TIA
+    /// writes them) and plain values continued on deeper-indented lines (joined with a space).
+    /// No flow style, anchors or block scalars are expected.
     /// </summary>
     public sealed class HmiYamlNode
     {
         public string Key { get; set; } = string.Empty;
         public string? Value { get; set; }
         public List<HmiYamlNode> Children { get; } = new List<HmiYamlNode>();
+
+        /// <summary>A '- value' sequence item (Key is empty).</summary>
+        public bool IsItem { get; set; }
+
+        /// <summary>The values of the '- value' items below this node, in order.</summary>
+        public List<string> Items() => Children.Where(c => c.IsItem).Select(c => c.Value ?? string.Empty).ToList();
 
         public HmiYamlNode? Child(string key) =>
             Children.FirstOrDefault(c => string.Equals(c.Key, key, StringComparison.OrdinalIgnoreCase));
@@ -45,20 +52,43 @@ namespace TiaMcpServer.Siemens
                 }
 
                 var indent = raw.Length - trimmed.Length;
-                while (stack.Count > 1 && stack[stack.Count - 1].Indent >= indent)
+                var item = trimmed.StartsWith("- ", StringComparison.Ordinal) || trimmed == "-";
+                var last = stack[stack.Count - 1];
+
+                // A plain value continued on the next, deeper line ("MAIN AIR" / "OFF").
+                if (!item && stack.Count > 1 && indent > last.Indent && last.Node.Value != null && last.Node.Children.Count == 0)
+                {
+                    // TIA writes multi-line texts as a literal block ('|-' then the lines): keep the
+                    // line breaks. A folded ('>') or plain value joins its lines with a space.
+                    if (last.Node._block == null && IsBlockIndicator(last.Node.Value))
+                    {
+                        last.Node._block = last.Node.Value;
+                        last.Node.Value = trimmed.TrimEnd();
+                    }
+                    else
+                    {
+                        last.Node.Value += (last.Node._block?.StartsWith("|", StringComparison.Ordinal) == true ? "\n" : " ") + trimmed.TrimEnd();
+                    }
+
+                    continue;
+                }
+
+                while (stack.Count > 1 &&
+                       (stack[stack.Count - 1].Indent > indent ||
+                        (stack[stack.Count - 1].Indent == indent && (!item || stack[stack.Count - 1].Node.IsItem))))
                 {
                     stack.RemoveAt(stack.Count - 1);
                 }
 
                 var parent = stack[stack.Count - 1].Node;
-                if (trimmed.StartsWith("- ", StringComparison.Ordinal))
+                if (item)
                 {
-                    trimmed = trimmed.Substring(2);
+                    trimmed = trimmed.Length > 1 ? trimmed.Substring(2) : string.Empty;
                 }
 
                 var colon = KeyEnd(trimmed);
-                var node = new HmiYamlNode();
-                if (colon < 0)
+                var node = new HmiYamlNode { IsItem = item };
+                if (item || colon < 0)
                 {
                     node.Value = Unquote(trimmed);
                 }
@@ -75,6 +105,11 @@ namespace TiaMcpServer.Siemens
 
             return root;
         }
+
+        private string? _block;
+
+        private static bool IsBlockIndicator(string value) =>
+            value == "|" || value == "|-" || value == "|+" || value == ">" || value == ">-" || value == ">+";
 
         /// <summary>The ': ' or final ':' that ends the key, outside quotes; -1 if none.</summary>
         private static int KeyEnd(string line)

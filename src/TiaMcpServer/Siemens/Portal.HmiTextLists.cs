@@ -298,12 +298,18 @@ namespace TiaMcpServer.Siemens
                             if (to != null) values["ToValue"] = to;
                         }
 
-                        if (value == null && from == null && to == null)
+                        // TIA leaves out values that are 0 (no 'Value: 0' in a 3,154-entry export, 2026-12-17).
+                        var isDefault = string.Equals(entry.Child("IsDefaultEntry")?.Value, "True", StringComparison.OrdinalIgnoreCase);
+                        if (isDefault)
                         {
                             values["Default"] = "true";
                         }
+                        else if (value == null && from == null && to == null)
+                        {
+                            values["Value"] = "0";
+                        }
 
-                        foreach (var other in entry.Children.Where(c => c.Value != null && !new[] { "Value", "FromValue", "ToValue", "Text" }.Contains(c.Key, StringComparer.OrdinalIgnoreCase)))
+                        foreach (var other in entry.Children.Where(c => c.Value != null && !new[] { "Value", "FromValue", "ToValue", "Text", "IsDefaultEntry" }.Contains(c.Key, StringComparer.OrdinalIgnoreCase)))
                         {
                             values[other.Key] = other.Value!;
                         }
@@ -358,10 +364,21 @@ namespace TiaMcpServer.Siemens
                         continue;
                     }
 
+                    // Text: one '- value' per language, in the order of the library's 'Languages'.
+                    var languages = libraryNode!.Child("Languages")?.Items() ?? new List<string>();
                     found = new Dictionary<string, string>();
-                    foreach (var leaf in textNode.Descendants().Where(n => n.Value != null))
+                    var texts = textNode.Child("Text")?.Items() ?? new List<string>();
+                    for (var index = 0; index < texts.Count; index++)
                     {
-                        found[leaf.Key.Length == 0 ? "Text" : leaf.Key] = leaf.Value!;
+                        if (texts[index].Length > 0)
+                        {
+                            found[index < languages.Count ? languages[index] : $"Text{index + 1}"] = texts[index];
+                        }
+                    }
+
+                    if (found.Count == 0)
+                    {
+                        found["Text"] = string.Empty;
                     }
 
                     break;
