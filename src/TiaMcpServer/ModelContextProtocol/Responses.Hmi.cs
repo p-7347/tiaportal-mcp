@@ -28,6 +28,14 @@ namespace TiaMcpServer.ModelContextProtocol
         public string? Comment { get; set; }
     }
 
+    public class ResponseHmiObject : ResponseMessage
+    {
+        public TiaMcpServer.Siemens.Portal.HmiObjectNode? Object { get; set; }
+
+        /// <summary>Set when the 40 s budget stopped the read early.</summary>
+        public string? StoppedReason { get; set; }
+    }
+
     public class ResponseHmiTags : ResponseMessage
     {
         public IEnumerable<ResponseHmiTagInfo>? Items { get; set; }

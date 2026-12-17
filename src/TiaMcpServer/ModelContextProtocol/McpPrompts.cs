@@ -963,6 +963,19 @@ Use the EditTypeInterface tool with these parameters:
 - compile: {NormalizeBool(compile)}";
         }
 
+        [McpServerPrompt(Name = "GetHmiObject"), Description("Read a WinCC Unified HMI object by path (connections, runtime settings, logs, ...)")]
+        public static string GetHmiObject(string softwarePath, string objectPath = "", string depth = "", string regexName = "", string maxItems = "", string includeMeta = "")
+        {
+            return $@"Read an object of a WinCC Unified HMI software by path: its attributes, its lists with item names and its part objects. Empty objectPath gives a summary of the whole HMI software.
+
+Common parameter values:
+- softwarePath: the HMI device item, e.g. 'HMI_1/HMI_RT_1'
+- objectPath: e.g. 'Connections/HMI_Connection_1', 'RuntimeSettings', 'DataLogs/Log_1'
+
+Use the GetHmiObject tool with these parameters:
+- softwarePath: {softwarePath}{OptionalParameter("objectPath", objectPath)}{OptionalParameter("depth", depth)}{OptionalParameter("regexName", regexName)}{OptionalParameter("maxItems", maxItems)}{OptionalParameter("includeMeta", includeMeta)}";
+        }
+
         [McpServerPrompt(Name = "GetHmiTagUsage"), Description("Find where a PLC or HMI tag is used on a WinCC Unified HMI")]
         public static string GetHmiTagUsage(string softwarePath, string tag, string useRegex = "", string screenRegex = "", string includeScripts = "", string includeAlarms = "", string refreshIndex = "")
         {
