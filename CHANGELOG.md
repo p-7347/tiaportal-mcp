@@ -8,6 +8,7 @@
 
 ### Added
 
+- `GetBlockInterface` and `GetTags` take an optional `format`: `json` (default, reply unchanged) or `csv`, which returns the same rows as one CSV text in `csv` (header first, columns empty in every row left out). Field names are no longer repeated per row: 60 members of the Mahindra `SM_HMIData` DB measured about 54% smaller than compact JSON.
 - `SetHmiTextLists` writes range entries (`from`/`to`) and `GetHmiTextLists` reads them (`FromValue`/`ToValue`): TIA marks them `Type: Range` in the export, which the first version did not write, so the import dropped them.
 - `SetHmiAlarms` / `DeleteHmiAlarms` take `kind` `class`: create, change and delete WinCC Unified alarm classes (priority, state machine, log, and the state colors as `RaisedState.BackColor`, `RaisedState.TextColor`, `RaisedState.Flashing`, likewise for `AcknowledgedState`, `ClearedState`, `AcknowledgedClearedState`). TIA's own system classes are never deleted. The backup includes the state colors (BACKLOG C1).
 - `GetHmiTextLists` `includeEntries`: each list's settings and entries (value or range, text per language). V20 has no entry object, so the entries come from the text list export (YAML: `TextLists.hmi.yml` + `TextLists.TextLibrary.hmi.yml`, texts resolved per language), read back in the server; optional `exportPath` keeps the exported files; `limit` caps the entries per list (default 300, `entryCount` gives the full number). Without `includeEntries` the reply is the same as before (BACKLOG C1).
