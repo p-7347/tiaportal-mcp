@@ -119,6 +119,116 @@ namespace TiaMcpServer.ModelContextProtocol
             });
         }
 
+        [WriteTool]
+        [McpServerTool(Name = "SetHmiTextLists", Title = "Create or change HMI text lists", Destructive = true, OpenWorld = false),
+         Description("Use to create, replace or delete WinCC Unified text lists, one or many per call. Each list is given whole: its entries replace the old ones, so read them first with 'GetHmiTextLists' includeEntries. All entries are checked first; nothing changes when one is wrong. Every text list is exported as a backup first")]
+        public static ResponseHmiTextListWrite SetHmiTextLists(
+            [Description(HmiPathDescription)] string softwarePath,
+            [Description("textLists: JSON array, one object per list: 'name' and 'entries', or 'delete': true. An entry has 'value' (or 'from' and 'to' for a range, or 'default': true) and 'text' for every language and/or texts by language, e.g. '[{\"name\":\"MCP_TEST_State\",\"entries\":[{\"value\":0,\"text\":\"Off\"},{\"value\":1,\"text\":\"On\",\"de-DE\":\"Ein\"},{\"from\":2,\"to\":9,\"text\":\"Fault\"},{\"default\":true,\"text\":\"?\"}]}]'")] string textLists,
+            [Description("createMissing: create lists that do not exist yet (default false: an unknown name is an error)")] bool createMissing = false)
+        {
+            return Guarded(nameof(SetHmiTextLists), () =>
+            {
+                var result = Portal.SetHmiTextLists(softwarePath, ParseHmiTextLists(textLists), createMissing, nameof(SetHmiTextLists));
+                var counts = string.Join(", ", result.Changes.GroupBy(c => c.Action).Select(g => $"{g.Count()} {g.Key.ToLowerInvariant()}"));
+
+                return new ResponseHmiTextListWrite
+                {
+                    Message = $"HMI text lists: {counts}. Check with 'GetHmiTextLists' includeEntries. {SaveHint}" +
+                              (result.Backups.Count > 0 ? $" Previous text lists saved to '{result.Backups[0]}'." : string.Empty) +
+                              (result.BackupWarning != null ? $" {result.BackupWarning}" : string.Empty),
+                    TextLists = result.Changes,
+                    Languages = result.Languages,
+                    Backups = result.Backups,
+                    Meta = OkMeta()
+                };
+            });
+        }
+
+        private static List<Portal.HmiTextListSpec> ParseHmiTextLists(string json)
+        {
+            if (string.IsNullOrWhiteSpace(json))
+            {
+                throw new McpException("'textLists' is required: a JSON array such as [{\"name\":\"State\",\"entries\":[{\"value\":0,\"text\":\"Off\"}]}].");
+            }
+
+            try
+            {
+                using var document = JsonDocument.Parse(json);
+                if (document.RootElement.ValueKind != JsonValueKind.Array)
+                {
+                    throw new McpException("'textLists' must be a JSON array of objects with 'name'.");
+                }
+
+                return document.RootElement.EnumerateArray().Select(element =>
+                {
+                    if (element.ValueKind != JsonValueKind.Object)
+                    {
+                        throw new McpException("Every entry of 'textLists' must be an object with 'name'.");
+                    }
+
+                    var spec = new Portal.HmiTextListSpec();
+                    foreach (var p in element.EnumerateObject())
+                    {
+                        if (p.Name.Equals("name", StringComparison.OrdinalIgnoreCase))
+                        {
+                            spec.Name = (p.Value.GetString() ?? string.Empty).Trim();
+                        }
+                        else if (p.Name.Equals("delete", StringComparison.OrdinalIgnoreCase))
+                        {
+                            spec.Delete = p.Value.ValueKind == JsonValueKind.True;
+                        }
+                        else if (p.Name.Equals("entries", StringComparison.OrdinalIgnoreCase) && p.Value.ValueKind == JsonValueKind.Array)
+                        {
+                            spec.Entries = p.Value.EnumerateArray().Select(ParseTextListEntry).ToList();
+                        }
+                        else
+                        {
+                            throw new McpException($"Text list property '{p.Name}' is not known; use 'name', 'entries' or 'delete'.");
+                        }
+                    }
+
+                    return spec;
+                }).ToList();
+            }
+            catch (JsonException ex)
+            {
+                throw new McpException($"'textLists' is not valid JSON: {ex.Message}", ex);
+            }
+        }
+
+        private static Portal.HmiTextListEntrySpec ParseTextListEntry(JsonElement element)
+        {
+            if (element.ValueKind != JsonValueKind.Object)
+            {
+                throw new McpException("Every text list entry must be an object, e.g. {\"value\":1,\"text\":\"On\"}.");
+            }
+
+            var entry = new Portal.HmiTextListEntrySpec();
+            foreach (var p in element.EnumerateObject())
+            {
+                var text = p.Value.ValueKind == JsonValueKind.String ? p.Value.GetString() ?? string.Empty : p.Value.GetRawText();
+                switch (p.Name.ToLowerInvariant())
+                {
+                    case "value": entry.Value = ParseEntryNumber(text, p.Name); break;
+                    case "from":
+                    case "fromvalue": entry.From = ParseEntryNumber(text, p.Name); break;
+                    case "to":
+                    case "tovalue": entry.To = ParseEntryNumber(text, p.Name); break;
+                    case "default": entry.IsDefault = p.Value.ValueKind == JsonValueKind.True || text.Equals("true", StringComparison.OrdinalIgnoreCase); break;
+                    case "text": entry.Text = text; break;
+                    default: entry.Texts[p.Name] = text; break;
+                }
+            }
+
+            return entry;
+        }
+
+        private static long ParseEntryNumber(string text, string name) =>
+            long.TryParse(text, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var number)
+                ? number
+                : throw new McpException($"Text list entry '{name}' must be a whole number, not '{text}'.");
+
         private static List<Portal.HmiAlarmSpec> ParseHmiAlarms(string json)
         {
             if (string.IsNullOrWhiteSpace(json))

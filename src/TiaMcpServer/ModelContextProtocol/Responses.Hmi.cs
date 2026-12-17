@@ -168,6 +168,13 @@ namespace TiaMcpServer.ModelContextProtocol
         public string? BackupWarning { get; set; }
     }
 
+    public class ResponseHmiTextListWrite : ResponseMessage
+    {
+        public List<TiaMcpServer.Siemens.Portal.HmiTextListChange>? TextLists { get; set; }
+        public List<string>? Languages { get; set; }
+        public List<string>? Backups { get; set; }
+    }
+
     public class ResponseHmiScriptModules : ResponseMessage
     {
         public List<TiaMcpServer.Siemens.Portal.HmiScriptModuleInfo>? Modules { get; set; }

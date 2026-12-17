@@ -13,7 +13,7 @@ before delete or replacing import (A2), DB start values read/write (A3), V21 bui
 
 | Id | Item | Notes |
 | -- | ---- | ----- |
-| C1 | Write Unified alarm classes and text lists (in progress) | Alarms done (`SetHmiAlarms`, `DeleteHmiAlarms`); alarm classes via `kind` `class` and text list entries read (`GetHmiTextLists` `includeEntries`) in progress; text list write next (V20: only through `HmiTextListComposition.Import`). |
+| C1 | Write Unified alarm classes and text lists (in progress) | Alarms done (`SetHmiAlarms`, `DeleteHmiAlarms`); alarm classes via `kind` `class`, text list entries read (`GetHmiTextLists` `includeEntries`) and write (`SetHmiTextLists`, through `HmiTextListComposition.Import`) in progress. |
 | C2 | Export/import PLC alarm texts and text lists as xlsx | `SW.Alarm.PlcAlarmTextProvider`, `PlcAlarmTextListProvider`. |
 | C3 | HMI connections, tag acquisition cycles, logging tags | `HmiUnified.HmiConnections`. |
 | C4 | HMI compile result (in progress) | `CompileSoftware` with an HMI software path; errors and warnings only, at most 300. |

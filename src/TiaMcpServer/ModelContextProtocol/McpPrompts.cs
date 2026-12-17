@@ -3087,6 +3087,17 @@ Use the SetHmiAlarms tool with these parameters:
 - createMissing: {createMissing}";
         }
 
+        [McpServerPrompt(Name = "SetHmiTextLists"), Description("Create, replace or delete WinCC Unified text lists")]
+        public static string SetHmiTextLists(string softwarePath, string textLists, bool createMissing = false)
+        {
+            return $@"Create, replace or delete WinCC Unified text lists. Read the current entries with GetHmiTextLists (includeEntries) first: each list is given whole and its entries replace the old ones. An entry has 'value', or 'from'/'to', or 'default': true, and 'text' (all languages) or texts by language such as 'en-US'.
+
+Use the SetHmiTextLists tool with these parameters:
+- softwarePath: {softwarePath}
+- textLists: {textLists}
+- createMissing: {createMissing}";
+        }
+
         [McpServerPrompt(Name = "DeleteHmiAlarms"), Description("Delete WinCC Unified alarms")]
         public static string DeleteHmiAlarms(string softwarePath, string alarmNames = "", string regexName = "", string kind = "discrete")
         {
