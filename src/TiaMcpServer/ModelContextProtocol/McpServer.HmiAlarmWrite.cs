@@ -124,7 +124,7 @@ namespace TiaMcpServer.ModelContextProtocol
          Description("Use to create, replace or delete WinCC Unified text lists, one or many per call. Each list is given whole: its entries replace the old ones, so read them first with 'GetHmiTextLists' includeEntries. All entries are checked first; nothing changes when one is wrong. Every text list is exported as a backup first")]
         public static ResponseHmiTextListWrite SetHmiTextLists(
             [Description(HmiPathDescription)] string softwarePath,
-            [Description("textLists: JSON array, one object per list: 'name' and 'entries', or 'delete': true. An entry has 'value' (or 'from' and 'to' for a range, or 'default': true) and 'text' for every language and/or texts by language, e.g. '[{\"name\":\"MCP_TEST_State\",\"entries\":[{\"value\":0,\"text\":\"Off\"},{\"value\":1,\"text\":\"On\",\"de-DE\":\"Ein\"},{\"from\":2,\"to\":9,\"text\":\"Fault\"},{\"default\":true,\"text\":\"?\"}]}]'")] string textLists,
+            [Description("textLists: JSON array, one object per list: 'name' and 'entries', or 'delete': true. An entry has 'value' (or 'default': true) and 'text' for every language and/or texts by language, e.g. '[{\"name\":\"MCP_TEST_State\",\"entries\":[{\"value\":0,\"text\":\"Off\"},{\"value\":1,\"text\":\"On\",\"de-DE\":\"Ein\"},{\"default\":true,\"text\":\"?\"}]}]'. Ranges (from/to) are refused: the V20 import drops them")] string textLists,
             [Description("createMissing: create lists that do not exist yet (default false: an unknown name is an error)")] bool createMissing = false)
         {
             return Guarded(nameof(SetHmiTextLists), () =>

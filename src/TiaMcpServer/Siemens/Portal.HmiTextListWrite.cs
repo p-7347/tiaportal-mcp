@@ -119,9 +119,12 @@ namespace TiaMcpServer.Siemens
                             problems.Add($"'{spec.Name}': an entry has neither 'value', 'from'/'to' nor 'default': true");
                         }
 
-                        foreach (var entry in spec.Entries.Where(e => e.From != null && (e.To == null || e.To < e.From)))
+                        // Live 2026-12-17 (V20): the import drops a range entry without a message, written
+                        // with or without 'Value'. Refused here until a range list made in TIA shows
+                        // the format TIA expects.
+                        foreach (var entry in spec.Entries.Where(e => (e.From ?? e.Value) != (e.To ?? e.Value)))
                         {
-                            problems.Add($"'{spec.Name}': range from {entry.From} needs 'to' >= 'from'");
+                            problems.Add($"'{spec.Name}': range {entry.From}-{entry.To} is not supported (TIA Portal V20 drops range entries on import); give single values, or set ranges in TIA Portal");
                         }
 
                         var values = spec.Entries.Where(e => !e.IsDefault).Select(e => e.Value ?? e.From).ToList();
