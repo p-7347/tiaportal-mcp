@@ -448,6 +448,9 @@ namespace TiaMcpServer.ModelContextProtocol
 
         /// <summary>Number of matching blocks before offset/limit paging.</summary>
         public int TotalCount { get; set; }
+
+        /// <summary>The rows as CSV when format is 'csv' (Items is then null).</summary>
+        public string? Csv { get; set; }
     }
 
     public class ResponseExportXmlBlock : ResponseMessage
