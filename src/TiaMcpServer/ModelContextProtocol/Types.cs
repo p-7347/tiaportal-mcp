@@ -7,6 +7,9 @@ namespace TiaMcpServer.ModelContextProtocol
         public string? Name { get; set; }
         public object? Value { get; set; }
         public string? AccessMode { get; set; }
+
+        /// <summary>Why the value could not be read (write-only attribute or an Openness error); null when it was read.</summary>
+        public string? Error { get; set; }
     }
 
     /// <summary>
