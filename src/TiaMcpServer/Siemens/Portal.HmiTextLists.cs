@@ -286,8 +286,14 @@ namespace TiaMcpServer.Siemens
                         var from = entry.Child("FromValue")?.Value;
                         var to = entry.Child("ToValue")?.Value;
 
-                        // A plain entry repeats its value three times; a range shows from..to; the default entry has none.
-                        if (value != null && (from == null || from == value) && (to == null || to == value))
+                        // A plain entry repeats its value three times; a range ('Type: Range') shows from..to; the default entry has none.
+                        var range = string.Equals(entry.Child("Type")?.Value, "Range", StringComparison.OrdinalIgnoreCase) || (from != null && to != null && from != to);
+                        if (range)
+                        {
+                            values["FromValue"] = from ?? value ?? "0";
+                            values["ToValue"] = to ?? value ?? "0";
+                        }
+                        else if (value != null && (from == null || from == value) && (to == null || to == value))
                         {
                             values["Value"] = value;
                         }
@@ -304,12 +310,12 @@ namespace TiaMcpServer.Siemens
                         {
                             values["Default"] = "true";
                         }
-                        else if (value == null && from == null && to == null)
+                        else if (!range && value == null && from == null && to == null)
                         {
                             values["Value"] = "0";
                         }
 
-                        foreach (var other in entry.Children.Where(c => c.Value != null && !new[] { "Value", "FromValue", "ToValue", "Text", "IsDefaultEntry" }.Contains(c.Key, StringComparer.OrdinalIgnoreCase)))
+                        foreach (var other in entry.Children.Where(c => c.Value != null && !new[] { "Value", "FromValue", "ToValue", "Text", "IsDefaultEntry", "Type" }.Contains(c.Key, StringComparer.OrdinalIgnoreCase)))
                         {
                             values[other.Key] = other.Value!;
                         }
