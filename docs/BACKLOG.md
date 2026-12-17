@@ -27,8 +27,8 @@ before delete or replacing import (A2), DB start values read/write (A3), V21 bui
 | Id | Item | Notes |
 | -- | ---- | ----- |
 | A4 | Read the CPU diagnostic buffer | Direct S7CommPlus connection, next to `GetActivePlcAlarmsDirect`. Shows why a CPU went to STOP or why an axis reports a limit alarm without opening TIA Portal online. Needs a real PLC to test. |
-| A5 | Simple value trace | Read a list of tags every N ms, M times, and report only the moments a value changed. Builds on `ReadPlcTagValuesDirect`. |
-| A7 | I/O map | Address <-> PLC tag <-> hardware module and channel, as one table. Openness "addresses" and "channels of device items". |
+| A5 | Simple value trace (done: `TracePlcTagValuesDirect`) | Read a list of tags every N ms, M times, and report only the moments a value changed. Builds on `ReadPlcTagValuesDirect`. |
+| A7 | I/O map (done: `GetIoMap`) | Address <-> PLC tag <-> hardware module and channel, as one table. Openness "addresses" and "channels of device items". |
 
 ## B. Useful, with risk (separate flag)
 
