@@ -152,8 +152,19 @@ namespace TiaMcpServer.Siemens.SignalTrace
             if (src == null || src.Kind == "power") return null; // TRUE
             if (src.Kind == "ident") return new Lit { Text = MapOperand(m.Accesses[src.UId], subst).ToString() };
             if (src.Kind != "pin" || !m.Parts.TryGetValue(src.UId, out var p)) return new Lit { Text = "?" };
+            // Power passes unchanged through a coil in the middle of a rung and through a box's ENO
+            // (MOVE, a call, ...): show only what feeds them, not 'SCoil(x)' / 'Move' as a condition.
+            if (IsSeriesCoil(p.Name) || string.Equals(src.Pin, "eno", StringComparison.OrdinalIgnoreCase))
+            {
+                var ins = m.InputsOf(p.UId);
+                string through = ins.Any(i => i.Key == "en") ? "en" : ins.Any(i => i.Key == "in") ? "in" : "pre";
+                return Expr(m, p.UId, through, subst, guard + 1);
+            }
             return PartExpr(m, p, subst, guard + 1);
         }
+
+        private static bool IsSeriesCoil(string name) =>
+            name == "Coil" || name == "SCoil" || name == "RCoil" || name == "SetCoil" || name == "ResetCoil" || name == "NCoil" || name == "PCoil";
 
         private Node PartExpr(FlgNetModel m, FlgPart p, Dictionary<string, Operand> subst, int guard)
         {
@@ -192,6 +203,8 @@ namespace TiaMcpServer.Siemens.SignalTrace
                 case "PContact": self = "P(" + OperandText("operand") + ")"; break;
                 case "NContact": self = "N(" + OperandText("operand") + ")"; break;
                 case "NegatedContact": self = "/" + OperandText("operand"); break;
+                case "PBox": self = "P_edge(mem " + OperandText("bit") + ")"; break;
+                case "NBox": self = "N_edge(mem " + OperandText("bit") + ")"; break;
                 case "Not": self = "NOT"; break;
                 case "Call":
                     self = (p.Call.Instance ?? p.Call.Callee) + ".ENO";
