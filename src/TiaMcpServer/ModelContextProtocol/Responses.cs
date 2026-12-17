@@ -106,6 +106,9 @@ namespace TiaMcpServer.ModelContextProtocol
 
         /// <summary>Number of matching tags before offset/limit paging.</summary>
         public int? TotalCount { get; set; }
+
+        /// <summary>The rows as CSV when format is 'csv' (Items is then null).</summary>
+        public string? Csv { get; set; }
     }
 
     public class ResponseConstantInfo
@@ -653,6 +656,9 @@ namespace TiaMcpServer.ModelContextProtocol
 
         /// <summary>Number of members before offset/limit paging.</summary>
         public int? TotalCount { get; set; }
+
+        /// <summary>The rows as CSV when format is 'csv' (Items is then null).</summary>
+        public string? Csv { get; set; }
     }
 
     /// <summary>What importing one file would do.</summary>
