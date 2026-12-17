@@ -720,6 +720,24 @@ Use the FindRepeatedInstanceCalls tool with these parameters:
 - includeBranches: {includeBranches}";
         }
 
+        [McpServerPrompt(Name = "TraceSignal"), Description("Trace who writes a PLC signal and under which condition")]
+        public static string TraceSignal(string softwarePath, string target, string maxDepth = "6", string includeOrder = "true")
+        {
+            return $@"Find why a bit or value is (not) set. The server reads every code block of the PLC (LAD/FBD/SCL, from its own XML cache) and returns a short text: each network that writes the target, also through FB Output/InOut parameters into the called FB, with its rung as 'IF ... / & ...' lines in the caller's terms, the call path, the direct readers, and the scan order (OB1#seq) flagging a reader that runs before the writer and so sees the last scan's value. Read the writer's condition to find the missing contact; check a finding in the block (GetBlockSource format 'text') before calling it a bug. STL, pointers/ANY/PEEK and HMI or communication writes are not seen. If the reply has 'nextStartAt' (first call on a PLC, blocks still being exported), call again with startAt=nextStartAt.
+
+Common parameter values:
+- softwarePath: defines the path in the project structure to the software
+- target: the operand as written in TIA, e.g. '""DB"".Member.Bit' or '%Q12.3'
+- maxDepth: how many FB call levels to follow (default 6)
+- includeOrder: add the scan order section (default true)
+
+Use the TraceSignal tool with these parameters:
+- softwarePath: {softwarePath}
+- target: {target}
+- maxDepth: {maxDepth}
+- includeOrder: {includeOrder}";
+        }
+
         [McpServerPrompt(Name = "GetIoMap"), Description("I/O map of a PLC: address, tag, module and channel on one line")]
         public static string GetIoMap(string softwarePath, string io = "", string addressFrom = "", string addressTo = "", string moduleRegex = "", string tagRegex = "", string show = "all")
         {
