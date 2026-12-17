@@ -127,7 +127,7 @@ namespace TiaMcpServer.ModelContextProtocol
 
         public int Samples { get; set; }
         public long ElapsedMs { get; set; }
-        public double? AvgGapMs { get; set; }
+        public long? AvgGapMs { get; set; }
         public long? MaxGapMs { get; set; }
         public string? StoppedReason { get; set; }
         public string? CsvPath { get; set; }

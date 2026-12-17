@@ -29,7 +29,7 @@ namespace TiaMcpServer.Siemens
         public int TagsTraced { get; set; }
         public int Samples { get; set; }
         public long ElapsedMs { get; set; }
-        public double AverageGapMs { get; set; }
+        public long AverageGapMs { get; set; }
         public long MaxGapMs { get; set; }
         public string? StoppedReason { get; set; }
         public string? CsvPath { get; set; }
@@ -246,7 +246,7 @@ namespace TiaMcpServer.Siemens
                 }
 
                 result.ElapsedMs = startMs < 0 ? 0 : lastSampleMs - startMs;
-                result.AverageGapMs = result.Samples > 1 ? Math.Round((double)gapSum / (result.Samples - 1), 1) : 0;
+                result.AverageGapMs = result.Samples > 1 ? (long)Math.Round((double)gapSum / (result.Samples - 1)) : 0;
 
                 for (var i = 0; i < tags.Count; i++)
                 {
@@ -276,8 +276,12 @@ namespace TiaMcpServer.Siemens
                 return $"BAD({tag.Quality})";
             }
 
-            return tag.ToString() ?? string.Empty;
+            // PlcTag.ToString() starts with the quality code ('C0: True'); only the value is kept.
+            return QualityPrefix.Replace(tag.ToString() ?? string.Empty, string.Empty);
         }
+
+        private static readonly System.Text.RegularExpressions.Regex QualityPrefix =
+            new System.Text.RegularExpressions.Regex(@"^C\d+:\s*", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
         private static string CsvField(string value) =>
             value.IndexOfAny(new[] { ';', '"', '\n', '\r' }) >= 0 ? "\"" + value.Replace("\"", "\"\"") + "\"" : value;

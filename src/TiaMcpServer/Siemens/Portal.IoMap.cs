@@ -173,7 +173,7 @@ namespace TiaMcpServer.Siemens
                 }
 
                 var owner = address.Parent as DeviceItem;
-                var label = owner != null ? ModuleLabel(owner, stationNames) : "?";
+                var label = owner != null ? ModuleLabel(owner, stationNames) : OtherOwnerLabel(address.Parent);
                 modules.Add(label);
 
                 var range = new IoRange { Io = io, Bit = start * 8, Width = length, Module = label };
@@ -460,10 +460,24 @@ namespace TiaMcpServer.Siemens
                 }
             }
 
-            // chain[last] is the device's top item: a rack/rail, or a GSD head; the module is the
-            // item just below a rack, or the top item itself when there is no rack.
-            var top = chain[chain.Count - 1];
-            var module = chain.Count >= 2 ? chain[chain.Count - 2] : top;
+            // chain[last] is the item whose parent is the device. A plugged module's parent is the
+            // device itself (not the rack; live V20, ET 200SP: Device -> 'DI 16x24VDC ST_4' slot 4 ->
+            // submodule of the same name, position 1, which holds the address). When the top item is
+            // a rack, the module is the item below it. When it is a station head (GSD devices, PAC),
+            // the item below the head is the one with a meaningful name and position.
+            var moduleIndex = chain.Count - 1;
+
+            if (moduleIndex > 0 && RackName.IsMatch(chain[moduleIndex].Name))
+            {
+                moduleIndex--;
+            }
+
+            if (moduleIndex > 0 && IsHead(chain[moduleIndex]))
+            {
+                moduleIndex--;
+            }
+
+            var module = chain[moduleIndex];
 
             var station = device != null ? StationName(device, stationNames) : "";
             int slot;
@@ -486,6 +500,50 @@ namespace TiaMcpServer.Siemens
             }
 
             return label;
+        }
+
+        private static readonly Regex RackName = new Regex(@"^(Rack|Rail)_\d+$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        private static bool IsHead(DeviceItem item)
+        {
+            try
+            {
+                return item.Classification == DeviceItemClassifications.CPU || item.Classification == DeviceItemClassifications.HM;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        /// <summary>Label for an address whose parent is not a device item (e.g. a PN interface or an IO controller).</summary>
+        private static string OtherOwnerLabel(IEngineeringObject? parent)
+        {
+            if (parent == null)
+            {
+                return "?";
+            }
+
+            string? name = null;
+
+            try
+            {
+                name = parent.GetAttribute("Name") as string;
+            }
+            catch
+            {
+                // no Name attribute
+            }
+
+            for (var p = parent.Parent; p != null && name != null; p = p.Parent)
+            {
+                if (p is DeviceItem di)
+                {
+                    return di.Name + "/" + name;
+                }
+            }
+
+            return name ?? parent.GetType().Name;
         }
 
         /// <summary>The name TIA shows for a station: its CPU or interface (head) module; the device name otherwise.</summary>
