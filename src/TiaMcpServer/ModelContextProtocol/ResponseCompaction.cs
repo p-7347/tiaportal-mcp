@@ -19,6 +19,9 @@ namespace TiaMcpServer.ModelContextProtocol
     ///   next page; limit 0 returns everything, as before.
     ///
     /// Callers: GetBlocks, GetBlockInterface, GetTags, GetHmiTags.
+    ///
+    /// A third lever, off by default (2026-12-17): format 'csv' returns the rows as one CSV text,
+    /// so the field names are not repeated in every row (about half the size on a real DB).
     /// </summary>
     public static class ResponseCompaction
     {
@@ -72,6 +75,93 @@ namespace TiaMcpServer.ModelContextProtocol
 
             return $" - returned {returned} of {total} starting at {offset}" +
                    (next < total ? $"; next: offset {next}, or narrow with regexName (limit 0 returns all)" : string.Empty);
+        }
+
+        public const string FormatDescription =
+            "format: 'json' (default) returns 'items'; 'csv' returns the same rows as one CSV text in 'csv' (header line first, columns that are empty in every row left out), about half the size of 'json'";
+
+        /// <summary>True for 'csv', false for 'json' or empty; anything else is refused.</summary>
+        public static bool IsCsv(string? format)
+        {
+            var value = (format ?? string.Empty).Trim();
+
+            if (value.Length == 0 || value.Equals("json", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            if (value.Equals("csv", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            throw new McpException($"format '{format}' is not known; use 'json' (default) or 'csv'.");
+        }
+
+        /// <summary>
+        /// RFC 4180 CSV of 'rows' (header line first, '\n' between lines). A column whose value is
+        /// null or empty in every row is left out, so a compact reply stays compact. Row arrays
+        /// must have one value per column.
+        /// </summary>
+        public static string ToCsv(IList<string> columns, IEnumerable<string?[]> rows)
+        {
+            var list = rows.ToList();
+            var keep = Enumerable.Range(0, columns.Count)
+                .Where(i => list.Any(r => !string.IsNullOrEmpty(r[i])))
+                .ToList();
+
+            var text = new System.Text.StringBuilder();
+            text.Append(string.Join(",", keep.Select(i => CsvField(columns[i]))));
+
+            foreach (var row in list)
+            {
+                text.Append('\n');
+                text.Append(string.Join(",", keep.Select(i => CsvField(row[i]))));
+            }
+
+            return text.ToString();
+        }
+
+        /// <summary>
+        /// CSV of named rows whose fields are a dictionary (data block members): fixed columns
+        /// first, then every dictionary key in the order first seen.
+        /// </summary>
+        public static string ToCsv(IList<string> fixedColumns, IEnumerable<(string?[] Fixed, IDictionary<string, string>? Extra)> rows)
+        {
+            var list = rows.ToList();
+            var keys = new List<string>();
+
+            foreach (var row in list)
+            {
+                foreach (var key in row.Extra?.Keys ?? Enumerable.Empty<string>())
+                {
+                    if (!keys.Contains(key))
+                    {
+                        keys.Add(key);
+                    }
+                }
+            }
+
+            var columns = fixedColumns.Concat(keys).ToList();
+
+            return ToCsv(columns, list.Select(r => r.Fixed
+                .Concat(keys.Select(k => r.Extra != null && r.Extra.TryGetValue(k, out var v) ? v : null))
+                .ToArray()));
+        }
+
+        private static string CsvField(string? value)
+        {
+            if (string.IsNullOrEmpty(value))
+            {
+                return string.Empty;
+            }
+
+            if (value!.IndexOfAny(new[] { ',', '"', '\r', '\n' }) < 0)
+            {
+                return value;
+            }
+
+            return "\"" + value.Replace("\"", "\"\"") + "\"";
         }
 
         /// <summary>null for an empty string, so the field is left out of the reply.</summary>

@@ -80,20 +80,24 @@ namespace TiaMcpServer.ModelContextProtocol
             [Description("regexName: optional regular expression to filter the tag names")] string regexName = "",
             [Description("detail: 'compact' (default) leaves out path when it is just tableName/name, an empty comment and the usual values (externalAccessible/Visible/Writable true, isSafety false); 'full' returns every field as before")] string detail = "compact",
             [Description("offset: number of matching tags to skip, for paging. Default 0")] int offset = 0,
-            [Description("limit: maximum number of tags to return (default 300); 0 returns all. 'totalCount' is the number of matches before paging")] int limit = ResponseCompaction.DefaultListLimit)
+            [Description("limit: maximum number of tags to return (default 300); 0 returns all. 'totalCount' is the number of matches before paging")] int limit = ResponseCompaction.DefaultListLimit,
+            [Description(ResponseCompaction.FormatDescription)] string format = "json")
         {
             try
             {
                 var full = ResponseCompaction.IsFull(detail);
+                var csv = ResponseCompaction.IsCsv(format);
                 ResponseCompaction.CheckPaging(offset, limit);
 
                 var tags = Portal.GetTags(softwarePath, tagTablePath, regexName);
                 var page = ResponseCompaction.Page(tags, offset, limit);
+                var items = page.Select(t => full ? ToTagInfo(t) : Compact(ToTagInfo(t))).ToList();
 
                 return new ResponseTags
                 {
                     Message = $"{tags.Count} tag(s) retrieved from '{softwarePath}'" + ResponseCompaction.PageNote(page.Count, tags.Count, offset),
-                    Items = page.Select(t => full ? ToTagInfo(t) : Compact(ToTagInfo(t))).ToList(),
+                    Items = csv ? null : items,
+                    Csv = csv ? TagsCsv(items) : null,
                     TotalCount = tags.Count,
                     Meta = Ok(new JsonObject { ["totalTags"] = tags.Count })
                 };
@@ -246,6 +250,15 @@ namespace TiaMcpServer.ModelContextProtocol
             ExternalWritable = tag.ExternalWritable,
             IsSafety = tag.IsSafety
         };
+
+        /// <summary>GetTags format 'csv': the same fields as the JSON items, one row per tag.</summary>
+        private static string TagsCsv(IEnumerable<ResponseTagInfo> items) => ResponseCompaction.ToCsv(
+            new[] { "name", "tableName", "path", "dataTypeName", "logicalAddress", "comment", "externalAccessible", "externalVisible", "externalWritable", "isSafety" },
+            items.Select(t => new string?[]
+            {
+                t.Name, t.TableName, t.Path, t.DataTypeName, t.LogicalAddress, t.Comment,
+                t.ExternalAccessible?.ToString(), t.ExternalVisible?.ToString(), t.ExternalWritable?.ToString(), t.IsSafety?.ToString()
+            }));
 
         /// <summary>GetTags 'compact': fields that repeat another field or hold their usual value left out.</summary>
         private static ResponseTagInfo Compact(ResponseTagInfo info)

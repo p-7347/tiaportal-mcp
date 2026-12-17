@@ -493,26 +493,33 @@ namespace TiaMcpServer.ModelContextProtocol
             [Description("blockPath: root-relative path of the block, e.g. '1_Tests/DB_Block_1' or '009_Servo/FB_PitchHome_Inch'")] string blockPath,
             [Description(ResponseCompaction.DetailDescription)] string detail = "compact",
             [Description("offset: number of members to skip, for paging through a large block. Default 0")] int offset = 0,
-            [Description("limit: maximum number of members to return (default 300); 0 returns all. 'totalCount' is the number before paging")] int limit = ResponseCompaction.DefaultListLimit)
+            [Description("limit: maximum number of members to return (default 300); 0 returns all. 'totalCount' is the number before paging")] int limit = ResponseCompaction.DefaultListLimit,
+            [Description(ResponseCompaction.FormatDescription)] string format = "json")
         {
             try
             {
                 var full = ResponseCompaction.IsFull(detail);
+                var csv = ResponseCompaction.IsCsv(format);
                 ResponseCompaction.CheckPaging(offset, limit);
 
                 var members = Portal.GetBlockInterface(softwarePath, blockPath);
                 var page = ResponseCompaction.Page(members, offset, limit);
+                var items = page.Select(m => new ResponseInterfaceMember
+                {
+                    Name = m.Name,
+                    DataTypeName = m.DataTypeName,
+                    Attributes = full ? m.Attributes : ResponseCompaction.CompactMemberAttributes(m.Name, m.DataTypeName, m.Attributes)
+                }).ToList();
 
                 return new ResponseBlockInterface
                 {
                     Message = $"'{blockPath}' has {members.Count} member(s)" + ResponseCompaction.PageNote(page.Count, members.Count, offset),
                     Path = blockPath,
-                    Items = page.Select(m => new ResponseInterfaceMember
-                    {
-                        Name = m.Name,
-                        DataTypeName = m.DataTypeName,
-                        Attributes = full ? m.Attributes : ResponseCompaction.CompactMemberAttributes(m.Name, m.DataTypeName, m.Attributes)
-                    }).ToList(),
+                    Items = csv ? null : items,
+                    Csv = csv
+                        ? ResponseCompaction.ToCsv(new[] { "name", "dataTypeName" },
+                            items.Select(m => (new string?[] { m.Name, m.DataTypeName }, m.Attributes)))
+                        : null,
                     TotalCount = members.Count,
                     Meta = Ok(new JsonObject { ["memberCount"] = members.Count })
                 };

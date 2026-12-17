@@ -720,6 +720,23 @@ Use the FindRepeatedInstanceCalls tool with these parameters:
 - includeBranches: {includeBranches}";
         }
 
+        [McpServerPrompt(Name = "GetIoMap"), Description("I/O map of a PLC: address, tag, module and channel on one line")]
+        public static string GetIoMap(string softwarePath, string io = "", string addressFrom = "", string addressTo = "", string moduleRegex = "", string tagRegex = "", string show = "all")
+        {
+            return $@"Build the I/O map of one PLC: every channel of its modules (central and IO devices) with its address, the %I/%Q tags on it and the station/module, one line each: 'address | tags | station/module sN | note'. Use it to match the electrical drawing with the program (which tag is on which terminal, which channels are free, which tags point at an address no module has). Read-only and works offline. Narrow with io, addressFrom/addressTo, moduleRegex or tagRegex; show 'free' lists channels without a tag, 'orphan' tags without a module. Default 300 lines; offset/limit pages, exportCsv writes the whole filtered table to a file.
+
+Common parameter values:
+- softwarePath: defines the path in the project structure to the software
+- io: 'I', 'Q' or empty for both
+- addressFrom / addressTo: e.g. '%I100.0' and '%I120.7'
+- moduleRegex: regular expression on 'station/module', e.g. 'RTB08'
+- tagRegex: regular expression on tag names
+- show: 'all' (default), 'used', 'free' or 'orphan'
+
+Use the GetIoMap tool with these parameters:
+- softwarePath: {softwarePath}{OptionalParameter("io", io)}{OptionalParameter("addressFrom", addressFrom)}{OptionalParameter("addressTo", addressTo)}{OptionalParameter("moduleRegex", moduleRegex)}{OptionalParameter("tagRegex", tagRegex)}{OptionalParameter("show", show)}";
+        }
+
         [McpServerPrompt(Name = "GetPlcSummary"), Description("Summarize one PLC software: counts, languages and health")]
         public static string GetPlcSummary(string softwarePath)
         {
@@ -2034,6 +2051,23 @@ Common parameter values:
 
 Use the ReadPlcTagValuesDirect tool with these parameters:
 - tagNames: {tagNames}";
+        }
+
+        [McpServerPrompt(Name = "TracePlcTagValuesDirect"), Description("Trace when live tag values change on the directly-connected CPU")]
+        public static string TracePlcTagValuesDirect(string tagNames, string intervalMs = "100", string durationMs = "10000", string stopTag = "", string stopValue = "")
+        {
+            return $@"Watch up to 32 tags on the directly-connected CPU (requires ConnectPlcDirect first) and report only the moments a value changed: first values, then one line per change '+ms Tag old->new', then the last values. Read-only. Use it when the question is WHEN something changes (a step that does not advance, two sensors on at the same time). It polls, so a pulse shorter than the reported maxGapMs can be missed; one call lasts at most 40 s, call again to watch longer.
+
+Common parameter values:
+- tagNames: a JSON array of symbolic tag names, same format as ReadPlcTagValuesDirect
+- intervalMs: time between samples, 50-10000 ms (default 100)
+- durationMs: 500-40000 ms (default 10000)
+- stopTag / stopValue: optional, end the trace as soon as this tag changes to this value
+
+Use the TracePlcTagValuesDirect tool with these parameters:
+- tagNames: {tagNames}
+- intervalMs: {intervalMs}
+- durationMs: {durationMs}{OptionalParameter("stopTag", stopTag)}{OptionalParameter("stopValue", stopValue)}";
         }
 
         [McpServerPrompt(Name = "WritePlcTagValueDirect"), Description("Write live tag values onto the directly-connected CPU, PLCSIM only")]
