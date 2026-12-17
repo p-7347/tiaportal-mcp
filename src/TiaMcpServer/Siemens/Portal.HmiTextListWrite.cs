@@ -119,12 +119,9 @@ namespace TiaMcpServer.Siemens
                             problems.Add($"'{spec.Name}': an entry has neither 'value', 'from'/'to' nor 'default': true");
                         }
 
-                        // Live 2026-12-17 (V20): the import drops a range entry without a message, written
-                        // with or without 'Value'. Refused here until a range list made in TIA shows
-                        // the format TIA expects.
-                        foreach (var entry in spec.Entries.Where(e => (e.From ?? e.Value) != (e.To ?? e.Value)))
+                        foreach (var entry in spec.Entries.Where(e => !e.IsDefault && (e.From != null || e.To != null) && (e.From == null || e.To == null || e.To < e.From)))
                         {
-                            problems.Add($"'{spec.Name}': range {entry.From}-{entry.To} is not supported (TIA Portal V20 drops range entries on import); give single values, or set ranges in TIA Portal");
+                            problems.Add($"'{spec.Name}': a range needs both 'from' and 'to', with 'to' >= 'from' (got {entry.From}-{entry.To})");
                         }
 
                         var values = spec.Entries.Where(e => !e.IsDefault).Select(e => e.Value ?? e.From).ToList();
@@ -296,15 +293,15 @@ namespace TiaMcpServer.Siemens
                         var from = entry.From ?? entry.Value!.Value;
                         var to = entry.To ?? entry.Value!.Value;
 
-                        // Live 2026-12-17: an entry written as Value 2, FromValue 2, ToValue 9 was
-                        // dropped by the import without a message. A single value keeps TIA's own
-                        // three lines; a range is written with FromValue/ToValue only.
-                        if (from == to)
+                        // A range entry made in the TIA editor (150 - 201) exports as 'Type: Range' with
+                        // Value = FromValue; without 'Type' the import drops it silently (live 2026-12-17).
+                        if (from != to)
                         {
-                            lists.Append("            Value: ").Append(from).Append(newLine);
+                            lists.Append("            Type: Range").Append(newLine);
                         }
 
-                        lists.Append("            FromValue: ").Append(from).Append(newLine)
+                        lists.Append("            Value: ").Append(from).Append(newLine)
+                            .Append("            FromValue: ").Append(from).Append(newLine)
                             .Append("            ToValue: ").Append(to).Append(newLine);
                     }
 
