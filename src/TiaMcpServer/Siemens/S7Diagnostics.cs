@@ -58,7 +58,7 @@ namespace TiaMcpServer.Siemens
     // state (different risk category: a live network connection to a real controller using a
     // reverse-engineered protocol, not an attach to a local TIA Portal process) - never share
     // state between the two. See THIRD_PARTY_LICENSES.md for the driver's license/provenance.
-    public class S7Diagnostics
+    public partial class S7Diagnostics
     {
         // S7CommPlusDriver calls Console.WriteLine internally for its own diagnostics (dozens of
         // call sites) - on an MCP stdio server, stdout IS the JSON-RPC wire, so any such write
