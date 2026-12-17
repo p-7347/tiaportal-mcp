@@ -107,11 +107,20 @@ namespace TiaMcpServer.ModelContextProtocol
     public class ResponseHmiTextListInfo
     {
         public string? Name { get; set; }
+
+        // Only with includeEntries; null (left out of the reply) otherwise.
+        public Dictionary<string, string>? Attributes { get; set; }
+        public int? EntryCount { get; set; }
+        public List<Dictionary<string, string>>? Entries { get; set; }
+        public string? Source { get; set; }
     }
 
     public class ResponseHmiTextLists : ResponseMessage
     {
         public IEnumerable<ResponseHmiTextListInfo>? Items { get; set; }
+        public List<string>? ExportFiles { get; set; }
+        public string? ExportText { get; set; }
+        public List<string>? Notes { get; set; }
     }
 
     public class ResponseHmiScreenItems : ResponseMessage
@@ -157,6 +166,13 @@ namespace TiaMcpServer.ModelContextProtocol
         public List<TiaMcpServer.Siemens.Portal.HmiAlarmChange>? Alarms { get; set; }
         public string? Backup { get; set; }
         public string? BackupWarning { get; set; }
+    }
+
+    public class ResponseHmiTextListWrite : ResponseMessage
+    {
+        public List<TiaMcpServer.Siemens.Portal.HmiTextListChange>? TextLists { get; set; }
+        public List<string>? Languages { get; set; }
+        public List<string>? Backups { get; set; }
     }
 
     public class ResponseHmiScriptModules : ResponseMessage

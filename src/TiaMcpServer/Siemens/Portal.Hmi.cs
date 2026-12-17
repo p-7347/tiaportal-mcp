@@ -392,10 +392,9 @@ namespace TiaMcpServer.Siemens
             return list;
         }
 
-        // Lists text list names only - Openness in this version has no type exposing individual
-        // text list entries/values (verified in the original port: no HmiTextListEntry-shaped
-        // type exists in the installed Siemens.Engineering.dll), so entry contents aren't
-        // reachable via this tool.
+        // Lists text list names only. The V20 object model has no text list entry type; the
+        // entries are read through the text list export instead (GetHmiTextListEntries in
+        // Portal.HmiTextLists.cs, used by GetHmiTextLists with includeEntries).
         public List<HmiTextList> GetHmiTextLists(string softwarePath, string regexName = "")
         {
             _logger?.LogInformation("Getting HMI text lists...");

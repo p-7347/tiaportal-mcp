@@ -637,10 +637,10 @@ Use the GetDevices tool (it takes no parameters).";
 
         #region Software Templates
 
-        [McpServerPrompt(Name = "CompileSoftware"), Description("Compile a PLC software and list every compiler message")]
-        public static string CompileSoftware(string softwarePath, string password = "")
+        [McpServerPrompt(Name = "CompileSoftware"), Description("Compile a PLC or HMI software and list the compiler messages")]
+        public static string CompileSoftware(string softwarePath, string password = "", string messages = "", string limit = "")
         {
-            return $@"Compile the software and report every compiler message with the object it belongs to, so errors can be fixed without re-reading the whole PLC. Warnings are reported as a successful compile with detail; only errors fail the call.
+            return $@"Compile the software and report the compiler messages with the object each belongs to, so errors can be fixed without re-reading the whole PLC. An HMI software path (e.g. 'HMI_1/HMI_RT_1') compiles the HMI and returns only errors and warnings, at most 300. Warnings are reported as a successful compile with detail; only errors fail the call.
 
 Common parameter values:
 |- softwarePath: defines the path in the project structure to the software
@@ -648,7 +648,7 @@ Common parameter values:
 
 Use the CompileSoftware tool with these parameters:
 - softwarePath: {softwarePath}
-- password: {password}";
+- password: {password}{OptionalParameter("messages", messages)}{OptionalParameter("limit", limit)}";
         }
 
         [McpServerPrompt(Name = "CompileCodeBlock"), Description("Compile one code block and list its compiler messages")]
@@ -3078,12 +3078,23 @@ Use the DeleteHmiTags tool with these parameters:
         [McpServerPrompt(Name = "SetHmiAlarms"), Description("Create or change WinCC Unified alarms")]
         public static string SetHmiAlarms(string softwarePath, string alarms, string kind = "discrete", bool createMissing = false)
         {
-            return $@"Create or change WinCC Unified {kind} alarms. Read the current alarms with GetHmiDiscreteAlarms or GetHmiAnalogAlarms first; property names are the Openness attribute names (e.g. EventText, AlarmClass, RaisedStateTag, RaisedStateTagBitNumber, Priority).
+            return $@"Create or change WinCC Unified {kind} alarms. Read the current alarms with GetHmiDiscreteAlarms or GetHmiAnalogAlarms first; property names are the Openness attribute names (e.g. EventText, AlarmClass, RaisedStateTag, RaisedStateTagBitNumber, Priority). With kind 'class' it writes alarm classes instead (GetHmiAlarmClasses lists them; colors as 'RaisedState.BackColor').
 
 Use the SetHmiAlarms tool with these parameters:
 - softwarePath: {softwarePath}
 - alarms: {alarms}
 - kind: {kind}
+- createMissing: {createMissing}";
+        }
+
+        [McpServerPrompt(Name = "SetHmiTextLists"), Description("Create, replace or delete WinCC Unified text lists")]
+        public static string SetHmiTextLists(string softwarePath, string textLists, bool createMissing = false)
+        {
+            return $@"Create, replace or delete WinCC Unified text lists. Read the current entries with GetHmiTextLists (includeEntries) first: each list is given whole and its entries replace the old ones. An entry has 'value' or 'default': true (no ranges), and 'text' (all languages) or texts by language such as 'en-US'.
+
+Use the SetHmiTextLists tool with these parameters:
+- softwarePath: {softwarePath}
+- textLists: {textLists}
 - createMissing: {createMissing}";
         }
 
@@ -3153,16 +3164,18 @@ Use the GetHmiAlarmClasses tool with these parameters:
 - softwarePath: {softwarePath}";
         }
 
-        [McpServerPrompt(Name = "GetHmiTextLists"), Description("List text list names of a Unified Comfort/Advanced panel")]
-        public static string GetHmiTextLists(string softwarePath, string regexName = "")
+        [McpServerPrompt(Name = "GetHmiTextLists"), Description("List the text lists of a Unified panel, optionally with their entries")]
+        public static string GetHmiTextLists(string softwarePath, string regexName = "", bool includeEntries = false, int limit = 300, string exportPath = "")
         {
-            return $@"Get a list of text list names from a device's HMI software (Unified Comfort/Advanced Panels only). Names only, no entry values.
+            return $@"Get the text lists of a device's HMI software (Unified Comfort/Advanced Panels only). Names only, or with includeEntries each list's entries and settings.
 
 Common parameter values:
-- softwarePath: path to the HMI device/device item, e.g. 'HMI_1/HMI_RT_1'{OptionalParameter("regexName", regexName)}
+- softwarePath: path to the HMI device/device item, e.g. 'HMI_1/HMI_RT_1'
 
 Use the GetHmiTextLists tool with these parameters:
-- softwarePath: {softwarePath}";
+- softwarePath: {softwarePath}{OptionalParameter("regexName", regexName)}
+- includeEntries: {includeEntries}
+- limit: {limit}{OptionalParameter("exportPath", exportPath)}";
         }
 
         #endregion

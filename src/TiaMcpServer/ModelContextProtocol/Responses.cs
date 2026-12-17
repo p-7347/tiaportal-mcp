@@ -434,6 +434,9 @@ namespace TiaMcpServer.ModelContextProtocol
 
         /// <summary>Nesting level in the original message tree; 0 is a direct child of the result.</summary>
         public int? Depth { get; set; }
+
+        /// <summary>With messages='problems': how many identical messages this line stands for (left out when 1).</summary>
+        public int? Count { get; set; }
     }
 
     public class ResponseBlocks : ResponseMessage

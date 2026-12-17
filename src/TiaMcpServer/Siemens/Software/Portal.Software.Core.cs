@@ -64,15 +64,54 @@ namespace TiaMcpServer.Siemens
 
                     LoginSafetyOffline(softwareContainer, password);
 
+                    LastCompileTarget = null;
+
                     if (softwareContainer.Software is not PlcSoftware plcSoftware)
                     {
-                        throw new PortalException(PortalErrorCode.NotSupported,
-                            $"'{softwarePath}' is not a PLC software ({softwareContainer.Software?.GetType().Name ?? "no software"}); only PLC software can be compiled here.");
+                        return CompileHmiSoftware(softwareContainer, softwarePath);
                     }
 
                     return Compile(plcSoftware, softwarePath, softwareContainer);
                 },
                 ("softwarePath", softwarePath));
+        }
+
+        /// <summary>
+        /// What CompileSoftware compiled when it was not the PLC software itself, e.g.
+        /// "device 'HMI_1' (hardware and software)"; null for a PLC. Set under the portal gate,
+        /// read right after the call by the tool.
+        /// </summary>
+        public string? LastCompileTarget { get; private set; }
+
+        /// <summary>
+        /// HMI software (BACKLOG C4): the software's own compile service when TIA offers one
+        /// (classic HmiTarget, per the Openness manual), otherwise the device that holds it
+        /// (WinCC Unified, whose software object is not listed as compilable), which compiles
+        /// the device's hardware and software like "Compile > Hardware and software" in the UI.
+        /// </summary>
+        private CompilerResult CompileHmiSoftware(SoftwareContainer softwareContainer, string softwarePath)
+        {
+            var software = softwareContainer.Software as IEngineeringServiceProvider;
+            if (software?.GetService<ICompilable>() != null)
+            {
+                LastCompileTarget = $"HMI software '{softwarePath}'";
+                return Compile(software, softwarePath, softwareContainer);
+            }
+
+            IEngineeringObject? parent = softwareContainer.Parent as IEngineeringObject;
+            while (parent != null && parent is not Device)
+            {
+                parent = parent.Parent;
+            }
+
+            if (parent is Device device && device.GetService<ICompilable>() != null)
+            {
+                LastCompileTarget = $"device '{device.Name}' (hardware and software)";
+                return Compile(device, softwarePath, softwareContainer);
+            }
+
+            throw new PortalException(PortalErrorCode.NotSupported,
+                $"TIA Portal offers no compile service for '{softwarePath}' ({softwareContainer.Software?.GetType().Name ?? "no software"}) or its device.");
         }
 
         /// <summary>

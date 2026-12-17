@@ -107,6 +107,84 @@ namespace TiaMcpServer.Siemens
         }
 
         /// <summary>Trimmed cell text, with TIA Portal's "&lt;No Value&gt;" read as empty.</summary>
+        /// <summary>
+        /// Every sheet of any .xlsx file as rows of cell texts (first row = headers), for files
+        /// TIA Portal exports in other layouts (e.g. HMI text lists). maxRows caps each sheet.
+        /// </summary>
+        public static List<(string Sheet, List<string> Headers, List<List<string>> Rows, int TotalRows)> ReadSheets(string path, int maxRows)
+        {
+            var result = new List<(string, List<string>, List<List<string>>, int)>();
+            using var zip = ZipFile.OpenRead(path);
+
+            var workbook = LoadXml(zip, "xl/workbook.xml")
+                ?? throw new InvalidDataException($"'{path}' is not an Excel .xlsx file (no xl/workbook.xml).");
+            var relations = LoadXml(zip, "xl/_rels/workbook.xml.rels");
+            var shared = (LoadXml(zip, "xl/sharedStrings.xml")?.Root?.Elements() ?? Enumerable.Empty<XElement>())
+                .Where(e => e.Name.LocalName == "si")
+                .Select(TextOf)
+                .ToList();
+
+            foreach (var sheet in workbook.Descendants().Where(e => e.Name.LocalName == "sheet"))
+            {
+                var relationId = sheet.Attributes().FirstOrDefault(a => a.Name.LocalName == "id")?.Value;
+                var target = relations?.Descendants().FirstOrDefault(e => e.Name.LocalName == "Relationship" && (string?)e.Attribute("Id") == relationId)
+                    ?.Attribute("Target")?.Value;
+                if (target == null)
+                {
+                    continue;
+                }
+
+                var sheetPath = target.StartsWith("/", StringComparison.Ordinal) ? target.TrimStart('/') : "xl/" + target;
+                var worksheet = LoadXml(zip, sheetPath);
+                if (worksheet == null)
+                {
+                    continue;
+                }
+
+                var headers = new List<string>();
+                var rows = new List<List<string>>();
+                var total = 0;
+                var first = true;
+
+                foreach (var row in worksheet.Descendants().Where(e => e.Name.LocalName == "row"))
+                {
+                    var cells = new SortedDictionary<int, string>();
+                    var nextColumn = 0;
+                    foreach (var cell in row.Elements().Where(e => e.Name.LocalName == "c"))
+                    {
+                        var column = ColumnIndex((string?)cell.Attribute("r")) ?? nextColumn;
+                        nextColumn = column + 1;
+                        cells[column] = CellValue(cell, shared);
+                    }
+
+                    var width = cells.Count == 0 ? 0 : cells.Keys.Max() + 1;
+                    var values = Enumerable.Range(0, width).Select(i => cells.TryGetValue(i, out var v) ? v : string.Empty).ToList();
+
+                    if (first)
+                    {
+                        headers.AddRange(values.Select(v => v.Trim()));
+                        first = false;
+                        continue;
+                    }
+
+                    if (values.All(string.IsNullOrWhiteSpace))
+                    {
+                        continue;
+                    }
+
+                    total++;
+                    if (rows.Count < maxRows)
+                    {
+                        rows.Add(values);
+                    }
+                }
+
+                result.Add(((string?)sheet.Attribute("name") ?? string.Empty, headers, rows, total));
+            }
+
+            return result;
+        }
+
         private static string Clean(string value)
         {
             var trimmed = value.Trim();
