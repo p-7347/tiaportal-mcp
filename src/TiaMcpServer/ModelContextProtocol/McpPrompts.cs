@@ -2062,7 +2062,7 @@ Common parameter values:
 - tagNames: a JSON array of symbolic tag names, same format as ReadPlcTagValuesDirect
 - intervalMs: time between samples, 50-10000 ms (default 100)
 - durationMs: 500-40000 ms (default 10000)
-- stopTag / stopValue: optional, end the trace as soon as this tag reads this value
+- stopTag / stopValue: optional, end the trace as soon as this tag changes to this value
 
 Use the TracePlcTagValuesDirect tool with these parameters:
 - tagNames: {tagNames}

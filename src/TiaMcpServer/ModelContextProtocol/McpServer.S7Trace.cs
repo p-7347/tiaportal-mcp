@@ -24,7 +24,7 @@ namespace TiaMcpServer.ModelContextProtocol
             [Description("intervalMs: time between samples in ms, 50-10000 (default 100)")] int intervalMs = 100,
             [Description("durationMs: how long to trace in ms, 500-40000 (default 10000)")] int durationMs = 10000,
             [Description("maxEvents: most change lines returned, 1-1000 (default 200); the rest are only counted in 'eventsDropped' (and are in the CSV)")] int maxEvents = 200,
-            [Description("stopTag: optional - one of tagNames; the trace ends as soon as it reads stopValue")] string stopTag = "",
+            [Description("stopTag: optional - one of tagNames; the trace ends as soon as it changes to stopValue (not when it already has it at the start)")] string stopTag = "",
             [Description("stopValue: value of stopTag that ends the trace, compared as text, case ignored (e.g. 'True', '950')")] string stopValue = "",
             [Description("exportCsv: also write every sample (ms + one column per tag) to a CSV file and return its path (default false)")] bool exportCsv = false,
             CancellationToken cancellationToken = default)

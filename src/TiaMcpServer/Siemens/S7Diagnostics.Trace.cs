@@ -55,7 +55,7 @@ namespace TiaMcpServer.Siemens
         /// Reads the tags every intervalMs for durationMs and records only the samples where a value
         /// changed. Read-only. Tag names are resolved once at the start; a bad name is reported in
         /// Errors and left out. Stops early when stopTag reads stopValue (compared as text, case
-        /// ignored), when the token is cancelled, or when a read fails (e.g. the connection dropped).
+        /// ignored) - a change to it, not a value it already has at the start -, when the token is cancelled, or when a read fails (e.g. the connection dropped).
         /// csvPath: when set, every sample is written there (time ms + one column per tag).
         /// </summary>
         public S7TraceResult TraceTagValues(
@@ -183,6 +183,7 @@ namespace TiaMcpServer.Siemens
                     for (var i = 0; i < tags.Count; i++)
                     {
                         var value = ValueText(tags[i]);
+                        var previousBefore = previous[i];
 
                         if (result.Samples == 1)
                         {
@@ -205,7 +206,8 @@ namespace TiaMcpServer.Siemens
 
                         previous[i] = value;
 
-                        if (i == stopIndex && string.Equals(value, stopValue?.Trim(), StringComparison.OrdinalIgnoreCase))
+                        // Only a change to stopValue ends the trace, not a tag that already holds it at the start.
+                        if (i == stopIndex && result.Samples > 1 && !string.Equals(previousBefore, value, StringComparison.Ordinal) && string.Equals(value, stopValue?.Trim(), StringComparison.OrdinalIgnoreCase))
                         {
                             stopHit = true;
                         }
