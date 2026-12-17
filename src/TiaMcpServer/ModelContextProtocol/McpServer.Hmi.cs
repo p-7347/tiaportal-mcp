@@ -320,14 +320,20 @@ namespace TiaMcpServer.ModelContextProtocol
             [Description("softwarePath: HMI software, e.g. 'HMI_1/HMI_RT_1'")] string softwarePath,
             [Description("regexName: defines the name or regular expression to find the text list. Use empty string (default) to find all")] string regexName = "",
             [Description("includeEntries: also read each list's entries and settings (default false: names only). Narrow with regexName; the entries come from a text list export, which takes a few seconds")] bool includeEntries = false,
-            [Description("limit: with includeEntries, most entries returned per list (default 300; 0 = all). 'entryCount' always gives the full number")] int limit = ResponseCompaction.DefaultListLimit)
+            [Description("limit: with includeEntries, most entries returned per list (default 300; 0 = all). 'entryCount' always gives the full number")] int limit = ResponseCompaction.DefaultListLimit,
+            [Description("exportPath: with includeEntries, optional absolute folder on the PC running this server to keep the exported text list files in, e.g. 'C:\\Temp\\TextLists'")] string exportPath = "")
         {
             try
             {
                 if (includeEntries)
                 {
                     ResponseCompaction.CheckPaging(0, limit);
-                    var content = Portal.GetHmiTextListEntries(softwarePath, regexName, limit);
+                    if (!string.IsNullOrWhiteSpace(exportPath))
+                    {
+                        Operation.RequireAbsolutePath(exportPath, nameof(exportPath));
+                    }
+
+                    var content = Portal.GetHmiTextListEntries(softwarePath, regexName, limit, exportPath);
                     var cut = content.Lists.Where(l => l.EntryCount > (l.Entries?.Count ?? 0)).Select(l => l.Name).ToList();
                     var missing = content.Lists.Where(l => l.Entries == null).Select(l => l.Name).ToList();
 

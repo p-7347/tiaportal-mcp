@@ -45,13 +45,13 @@ namespace TiaMcpServer.Siemens
             /// <summary>Files the export wrote, with sheet names and headers, when the export was used.</summary>
             public List<string> ExportFiles { get; set; } = new List<string>();
 
-            /// <summary>Text of an exported file that is not .xlsx (cut at 20,000 characters).</summary>
+            /// <summary>Start of an exported file (2,000 characters) when a list's entries could not be found in it.</summary>
             public string? ExportText { get; set; }
 
             public List<string> Notes { get; set; } = new List<string>();
         }
 
-        public HmiTextListEntriesResult GetHmiTextListEntries(string softwarePath, string regexName, int maxEntries)
+        public HmiTextListEntriesResult GetHmiTextListEntries(string softwarePath, string regexName, int maxEntries, string exportPath = "")
         {
             return Operation.Run(_logger, nameof(GetHmiTextListEntries), PortalErrorCode.ExportFailed,
                 () =>
@@ -79,7 +79,7 @@ namespace TiaMcpServer.Siemens
 
                     if (pending.Count > 0)
                     {
-                        ReadEntriesFromExport(hmi, pending, maxEntries, result);
+                        ReadEntriesFromExport(hmi, pending, maxEntries, result, exportPath);
                     }
 
                     return result;
@@ -179,12 +179,12 @@ namespace TiaMcpServer.Siemens
             return false;
         }
 
-        private const int MaxExportTextChars = 20000;
+        private const int MaxExportTextChars = 2000;
 
-        private void ReadEntriesFromExport(HmiSoftware hmi, List<HmiTextListContent> lists, int maxEntries, HmiTextListEntriesResult result)
+        private void ReadEntriesFromExport(HmiSoftware hmi, List<HmiTextListContent> lists, int maxEntries, HmiTextListEntriesResult result, string exportPath)
         {
             using var scope = new SourceScope(_logger);
-            var directory = AbsoluteDirectory(Path.Combine(scope.Directory, "textlists"));
+            var directory = AbsoluteDirectory(string.IsNullOrWhiteSpace(exportPath) ? Path.Combine(scope.Directory, "textlists") : exportPath);
             List<FileInfo> files;
 
             try
@@ -202,43 +202,174 @@ namespace TiaMcpServer.Siemens
                 .GroupBy(f => f.FullName, StringComparer.OrdinalIgnoreCase).Select(g => g.First()).ToList();
 
             var names = new HashSet<string>(lists.Select(l => l.Name), StringComparer.OrdinalIgnoreCase);
+            var yaml = new List<(FileInfo File, HmiYamlNode Root)>();
 
             foreach (var file in files)
             {
+                result.ExportFiles.Add(string.IsNullOrWhiteSpace(exportPath) ? $"{file.Name} ({file.Length} bytes)" : file.FullName);
+
                 if (file.Extension.Equals(".xlsx", StringComparison.OrdinalIgnoreCase))
                 {
-                    List<(string Sheet, List<string> Headers, List<List<string>> Rows, int TotalRows)> sheets;
                     try
                     {
-                        sheets = HmiTagSheet.ReadSheets(file.FullName, int.MaxValue);
+                        foreach (var sheet in HmiTagSheet.ReadSheets(file.FullName, int.MaxValue))
+                        {
+                            AssignRows(lists, names, $"export:{file.Name}/{sheet.Sheet}", sheet.Sheet, sheet.Headers, sheet.Rows, maxEntries);
+                        }
                     }
                     catch (Exception ex)
                     {
                         result.Notes.Add($"{file.Name}: not readable ({ex.Message})");
-                        continue;
-                    }
-
-                    foreach (var sheet in sheets)
-                    {
-                        result.ExportFiles.Add($"{file.Name} [{sheet.Sheet}] {sheet.TotalRows} row(s); columns: {string.Join(" | ", sheet.Headers)}");
-                        AssignRows(lists, names, $"export:{file.Name}/{sheet.Sheet}", sheet.Sheet, sheet.Headers, sheet.Rows, maxEntries);
                     }
                 }
-                else
+                else if (file.Extension.Equals(".yml", StringComparison.OrdinalIgnoreCase) || file.Extension.Equals(".yaml", StringComparison.OrdinalIgnoreCase))
                 {
-                    result.ExportFiles.Add($"{file.Name} ({file.Length} bytes)");
-                    if (result.ExportText == null)
-                    {
-                        var text = File.ReadAllText(file.FullName);
-                        result.ExportText = text.Length > MaxExportTextChars ? text.Substring(0, MaxExportTextChars) : text;
-                    }
+                    yaml.Add((file, HmiYamlNode.Parse(File.ReadAllText(file.FullName))));
                 }
+            }
+
+            if (yaml.Count > 0)
+            {
+                AssignYaml(lists, yaml, maxEntries, result.Notes);
             }
 
             if (files.Count == 0)
             {
                 result.Notes.Add("The text list export wrote no file.");
             }
+            else if (lists.Any(l => l.Entries == null))
+            {
+                // Something this reader does not know: show the start of the file so it can be extended.
+                var first = files.FirstOrDefault(f => !f.Extension.Equals(".xlsx", StringComparison.OrdinalIgnoreCase));
+                if (first != null)
+                {
+                    var text = File.ReadAllText(first.FullName);
+                    result.ExportText = text.Length > MaxExportTextChars ? text.Substring(0, MaxExportTextChars) : text;
+                }
+            }
+        }
+
+        /// <summary>
+        /// WinCC Unified export (V20, '#Version: 2.0'): TextLists.hmi.yml holds
+        /// TextListContainers/&lt;container&gt;/ResourceLists/&lt;list&gt;/Entries/&lt;entry&gt; with Value,
+        /// FromValue, ToValue and Text = '&lt;library&gt;.&lt;text&gt;'; the texts themselves are in
+        /// TextLists.TextLibrary.hmi.yml, one node per text below a node named after the library.
+        /// </summary>
+        private static void AssignYaml(List<HmiTextListContent> lists, List<(FileInfo File, HmiYamlNode Root)> files, int maxEntries, List<string> notes)
+        {
+            var libraries = files.Where(f => f.File.Name.IndexOf("TextLibrary", StringComparison.OrdinalIgnoreCase) >= 0).ToList();
+            var listFiles = files.Except(libraries).ToList();
+            var textCache = new Dictionary<string, Dictionary<string, string>?>(StringComparer.Ordinal);
+
+            foreach (var list in lists.Where(l => l.Entries == null))
+            {
+                foreach (var (file, root) in listFiles)
+                {
+                    var node = root.Descendants().FirstOrDefault(n => n.Value == null && string.Equals(n.Key, list.Name, StringComparison.Ordinal) && n.Child("Entries") != null);
+                    if (node == null)
+                    {
+                        continue;
+                    }
+
+                    list.Source = $"export:{file.Name}";
+                    foreach (var setting in node.Children.Where(c => c.Value != null && !c.Key.Equals("Entries", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        (list.Attributes ??= new Dictionary<string, string>())[setting.Key] = setting.Value!;
+                    }
+
+                    var entries = node.Child("Entries")!.Children;
+                    list.EntryCount = entries.Count;
+                    list.Entries = entries.Take(maxEntries > 0 ? maxEntries : int.MaxValue).Select(entry =>
+                    {
+                        var values = new Dictionary<string, string>();
+                        var value = entry.Child("Value")?.Value;
+                        var from = entry.Child("FromValue")?.Value;
+                        var to = entry.Child("ToValue")?.Value;
+
+                        // A plain entry repeats its value three times; a range shows from..to; the default entry has none.
+                        if (value != null && (from == null || from == value) && (to == null || to == value))
+                        {
+                            values["Value"] = value;
+                        }
+                        else
+                        {
+                            if (value != null) values["Value"] = value;
+                            if (from != null) values["FromValue"] = from;
+                            if (to != null) values["ToValue"] = to;
+                        }
+
+                        if (value == null && from == null && to == null)
+                        {
+                            values["Default"] = "true";
+                        }
+
+                        foreach (var other in entry.Children.Where(c => c.Value != null && !new[] { "Value", "FromValue", "ToValue", "Text" }.Contains(c.Key, StringComparer.OrdinalIgnoreCase)))
+                        {
+                            values[other.Key] = other.Value!;
+                        }
+
+                        var reference = entry.Child("Text")?.Value;
+                        if (reference != null)
+                        {
+                            var texts = ResolveLibraryText(reference, libraries, textCache);
+                            if (texts == null || texts.Count == 0)
+                            {
+                                values["Text"] = reference;
+                            }
+                            else
+                            {
+                                foreach (var pair in texts)
+                                {
+                                    values[pair.Key] = pair.Value;
+                                }
+                            }
+                        }
+
+                        return values;
+                    }).ToList();
+
+                    break;
+                }
+            }
+        }
+
+        /// <summary>'MyTextLibrary.Text_3' to language -> text, from the text library export; null if not found.</summary>
+        private static Dictionary<string, string>? ResolveLibraryText(string reference, List<(FileInfo File, HmiYamlNode Root)> libraries,
+            Dictionary<string, Dictionary<string, string>?> cache)
+        {
+            if (cache.TryGetValue(reference, out var cached))
+            {
+                return cached;
+            }
+
+            Dictionary<string, string>? found = null;
+            var dot = reference.IndexOf('.');
+            if (dot > 0)
+            {
+                var library = reference.Substring(0, dot);
+                var name = reference.Substring(dot + 1);
+
+                foreach (var (_, root) in libraries)
+                {
+                    var libraryNode = root.Descendants().FirstOrDefault(n => n.Value == null && string.Equals(n.Key, library, StringComparison.Ordinal));
+                    var textNode = libraryNode?.Descendants().FirstOrDefault(n => n.Value == null && string.Equals(n.Key, name, StringComparison.Ordinal));
+                    if (textNode == null)
+                    {
+                        continue;
+                    }
+
+                    found = new Dictionary<string, string>();
+                    foreach (var leaf in textNode.Descendants().Where(n => n.Value != null))
+                    {
+                        found[leaf.Key.Length == 0 ? "Text" : leaf.Key] = leaf.Value!;
+                    }
+
+                    break;
+                }
+            }
+
+            cache[reference] = found;
+            return found;
         }
 
         /// <summary>

@@ -93,10 +93,28 @@ namespace TiaMcpServer.ModelContextProtocol
             var list = (response.Messages ?? Enumerable.Empty<CompileMessage>()).ToList();
             var total = list.Count;
 
+            var problemErrors = 0;
+            var problemWarnings = 0;
             if (problemsOnly)
             {
                 list = list.Where(m => string.Equals(m.State, nameof(CompilerResultState.Error), StringComparison.OrdinalIgnoreCase) ||
                                        string.Equals(m.State, nameof(CompilerResultState.Warning), StringComparison.OrdinalIgnoreCase))
+                    .ToList();
+                problemErrors = list.Count(m => string.Equals(m.State, nameof(CompilerResultState.Error), StringComparison.OrdinalIgnoreCase));
+                problemWarnings = list.Count - problemErrors;
+
+                // Live (HMI_1, 2026-12-17): 244 warnings, 234 of them the same style-item text with no
+                // path. One line per distinct message with its count; errors first.
+                list = list
+                    .GroupBy(m => (m.State, m.Path, m.Description))
+                    .Select(g => new CompileMessage
+                    {
+                        State = g.Key.State,
+                        Path = g.Key.Path,
+                        Description = g.Key.Description,
+                        Count = g.Count() > 1 ? g.Count() : (int?)null
+                    })
+                    .OrderBy(m => string.Equals(m.State, nameof(CompilerResultState.Error), StringComparison.OrdinalIgnoreCase) ? 0 : 1)
                     .ToList();
             }
 
@@ -113,9 +131,15 @@ namespace TiaMcpServer.ModelContextProtocol
                 response.Message += $" (compiled {hmiTarget})";
             }
 
+            if (problemsOnly && (problemErrors > 0 || problemWarnings > 0))
+            {
+                // TIA's own counts on the result can stay 0 while the message tree holds warnings.
+                response.Message += $"; message lines: {problemErrors} error(s), {problemWarnings} warning(s) in {list.Count} distinct line(s)";
+            }
+
             if (list.Count < total)
             {
-                response.Message += $" - {list.Count} of {total} message(s) returned" +
+                response.Message += $" - {list.Count} of {total} message line(s) returned" +
                                     (problemsOnly ? " (errors and warnings only; messages='all' for every line)" : string.Empty) +
                                     (list.Count < kept ? $", cut at limit {max} (limit 0 returns all)" : string.Empty);
             }
@@ -124,6 +148,11 @@ namespace TiaMcpServer.ModelContextProtocol
             {
                 response.Meta["messageCount"] = total;
                 response.Meta["returnedMessages"] = list.Count;
+                if (problemsOnly)
+                {
+                    response.Meta["errorLines"] = problemErrors;
+                    response.Meta["warningLines"] = problemWarnings;
+                }
                 if (hmiTarget != null)
                 {
                     response.Meta["compiledTarget"] = hmiTarget;

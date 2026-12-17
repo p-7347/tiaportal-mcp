@@ -3154,7 +3154,7 @@ Use the GetHmiAlarmClasses tool with these parameters:
         }
 
         [McpServerPrompt(Name = "GetHmiTextLists"), Description("List the text lists of a Unified panel, optionally with their entries")]
-        public static string GetHmiTextLists(string softwarePath, string regexName = "", bool includeEntries = false, int limit = 300)
+        public static string GetHmiTextLists(string softwarePath, string regexName = "", bool includeEntries = false, int limit = 300, string exportPath = "")
         {
             return $@"Get the text lists of a device's HMI software (Unified Comfort/Advanced Panels only). Names only, or with includeEntries each list's entries and settings.
 
@@ -3164,7 +3164,7 @@ Common parameter values:
 Use the GetHmiTextLists tool with these parameters:
 - softwarePath: {softwarePath}{OptionalParameter("regexName", regexName)}
 - includeEntries: {includeEntries}
-- limit: {limit}";
+- limit: {limit}{OptionalParameter("exportPath", exportPath)}";
         }
 
         #endregion
