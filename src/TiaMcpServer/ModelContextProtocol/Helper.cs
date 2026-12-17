@@ -42,17 +42,50 @@ namespace TiaMcpServer.ModelContextProtocol
                         continue;
                     }
 
-                    object value = obj.GetAttribute(attr.Name);
-                    attributes.Add(new Attribute
+                    var entry = new Attribute
                     {
                         Name = attr.Name,
-                        Value = SanitizeAttributeValue(value),
                         AccessMode = Enum.GetName(typeof(EngineeringAttributeAccessMode), attr.AccessMode)
-                    });
+                    };
+
+                    // A write-only attribute cannot be read, and some readable ones throw for one
+                    // object only (missing option package, an attribute that does not apply to this
+                    // device item). One such attribute used to fail the whole reply; now it is listed
+                    // with its reason and the rest of the list is still returned.
+                    if (attr.AccessMode == EngineeringAttributeAccessMode.Write || attr.AccessMode == EngineeringAttributeAccessMode.None)
+                    {
+                        entry.Error = "not readable";
+                    }
+                    else
+                    {
+                        try
+                        {
+                            entry.Value = SanitizeAttributeValue(obj.GetAttribute(attr.Name));
+                        }
+                        catch (Exception ex)
+                        {
+                            entry.Error = ShortReason(ex);
+                        }
+                    }
+
+                    attributes.Add(entry);
                 }
             }
 
             return attributes;
+        }
+
+        /// <summary>First line of an exception message, at most 200 characters.</summary>
+        private static string ShortReason(Exception ex)
+        {
+            var text = (ex.InnerException ?? ex).Message ?? ex.GetType().Name;
+            var cut = text.IndexOfAny(new[] { '\r', '\n' });
+            if (cut >= 0)
+            {
+                text = text.Substring(0, cut);
+            }
+
+            return text.Length > 200 ? text.Substring(0, 200) : text;
         }
 
         // Some attribute values coming back from Openness aren't JSON-serializable as-is (e.g. a
