@@ -48,6 +48,9 @@ namespace TiaMcpServer.Siemens
             public string Action { get; set; } = string.Empty;
 
             public int? Entries { get; set; }
+
+            /// <summary>Entries found in the list after the import, when that differs from Entries.</summary>
+            public int? EntriesAfterImport { get; set; }
         }
 
         public sealed class HmiTextListWriteResult
@@ -56,6 +59,7 @@ namespace TiaMcpServer.Siemens
             public List<string> Backups { get; set; } = new List<string>();
             public string? BackupWarning { get; set; }
             public List<string> Languages { get; set; } = new List<string>();
+            public List<string> Warnings { get; set; } = new List<string>();
         }
 
         private const string TextListFileName = "TextLists";
@@ -195,9 +199,22 @@ namespace TiaMcpServer.Siemens
                             throw new PortalException(PortalErrorCode.ImportFailed, "TIA Portal reported the text list import as not done (Import returned false).");
                         }
 
+                        // The import drops entries it does not accept without saying so: count them back.
+                        var after = CountTextListEntries(hmi, AbsoluteDirectory(Path.Combine(scope.Directory, "after")));
                         foreach (var spec in writes)
                         {
-                            result.Changes.Add(new HmiTextListChange { Name = spec.Name, Action = existed[spec.Name] ? "Replaced" : "Created", Entries = spec.Entries.Count });
+                            var change = new HmiTextListChange { Name = spec.Name, Action = existed[spec.Name] ? "Replaced" : "Created", Entries = spec.Entries.Count };
+                            if (after != null && after.TryGetValue(spec.Name, out var count) && count != spec.Entries.Count)
+                            {
+                                change.EntriesAfterImport = count;
+                                result.Warnings.Add($"'{spec.Name}': TIA Portal kept {count} of {spec.Entries.Count} entries; compare with 'GetHmiTextLists' includeEntries");
+                            }
+                            else if (after != null && !after.ContainsKey(spec.Name))
+                            {
+                                result.Warnings.Add($"'{spec.Name}': not found after the import");
+                            }
+
+                            result.Changes.Add(change);
                         }
                     }
 
@@ -210,6 +227,24 @@ namespace TiaMcpServer.Siemens
                     return result;
                 },
                 ("softwarePath", softwarePath), ("count", specs.Count.ToString()));
+        }
+
+        /// <summary>Entries per text list in a fresh export; null when the export cannot be read.</summary>
+        private static Dictionary<string, int>? CountTextListEntries(HmiSoftware hmi, DirectoryInfo directory)
+        {
+            try
+            {
+                var file = hmi.HmiTextLists.Export(directory, TextListFileName)
+                    .FirstOrDefault(f => f.Name.IndexOf("TextLibrary", StringComparison.OrdinalIgnoreCase) < 0);
+                var lists = file == null ? null : HmiYamlNode.Parse(File.ReadAllText(file.FullName))
+                    .Child("TextListContainers")?.Children.FirstOrDefault()?.Child("ResourceLists");
+
+                return lists?.Children.ToDictionary(l => l.Key, l => l.Child("Entries")?.Children.Count ?? 0, StringComparer.Ordinal);
+            }
+            catch (Exception)
+            {
+                return null;
+            }
         }
 
         /// <summary>The two import files in the layout of TIA's own export (V20, '#Version: 2.0').</summary>
@@ -257,8 +292,16 @@ namespace TiaMcpServer.Siemens
                     {
                         var from = entry.From ?? entry.Value!.Value;
                         var to = entry.To ?? entry.Value!.Value;
-                        lists.Append("            Value: ").Append(entry.Value ?? from).Append(newLine)
-                            .Append("            FromValue: ").Append(from).Append(newLine)
+
+                        // Live 2026-12-17: an entry written as Value 2, FromValue 2, ToValue 9 was
+                        // dropped by the import without a message. A single value keeps TIA's own
+                        // three lines; a range is written with FromValue/ToValue only.
+                        if (from == to)
+                        {
+                            lists.Append("            Value: ").Append(from).Append(newLine);
+                        }
+
+                        lists.Append("            FromValue: ").Append(from).Append(newLine)
                             .Append("            ToValue: ").Append(to).Append(newLine);
                     }
 

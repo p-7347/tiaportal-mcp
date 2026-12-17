@@ -136,7 +136,8 @@ namespace TiaMcpServer.ModelContextProtocol
                 {
                     Message = $"HMI text lists: {counts}. Check with 'GetHmiTextLists' includeEntries. {SaveHint}" +
                               (result.Backups.Count > 0 ? $" Previous text lists saved to '{result.Backups[0]}'." : string.Empty) +
-                              (result.BackupWarning != null ? $" {result.BackupWarning}" : string.Empty),
+                              (result.BackupWarning != null ? $" {result.BackupWarning}" : string.Empty) +
+                              (result.Warnings.Count > 0 ? " WARNING: " + string.Join("; ", result.Warnings) : string.Empty),
                     TextLists = result.Changes,
                     Languages = result.Languages,
                     Backups = result.Backups,
