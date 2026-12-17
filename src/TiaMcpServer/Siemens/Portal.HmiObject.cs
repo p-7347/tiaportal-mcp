@@ -101,7 +101,7 @@ namespace TiaMcpServer.Siemens
                     }
 
                     var hmi = RequireHmiSoftware(softwarePath);
-                    var (target, path) = ResolveHmiObject(hmi, objectPath ?? string.Empty);
+                    var (target, path, listName) = ResolveHmiObject(hmi, objectPath ?? string.Empty);
                     var walk = new HmiObjectWalk
                     {
                         Filter = ItemPropertyRegex(regexName),
@@ -109,15 +109,20 @@ namespace TiaMcpServer.Siemens
                         IncludeMeta = includeMeta
                     };
 
-                    var node = ReadHmiObject(target, path, depth, walk, isSoftwareRoot: path.Length == 0);
+                    var node = listName != null
+                        ? ReadHmiList(target, path, listName, depth, walk)
+                        : ReadHmiObject(target, path, depth, walk, isSoftwareRoot: path.Length == 0);
 
                     return new HmiObjectResult { Node = node, StoppedReason = walk.StoppedReason };
                 },
                 ("softwarePath", softwarePath), ("objectPath", objectPath));
         }
 
-        /// <summary>Walks 'Connections/HMI_Connection_1' or 'RuntimeSettings' from the HMI software.</summary>
-        private static (IEngineeringObject Target, string Path) ResolveHmiObject(IEngineeringObject root, string objectPath)
+        /// <summary>
+        /// Walks 'Connections/HMI_Connection_1' or 'RuntimeSettings' from the HMI software. A path that
+        /// ends on a list ('Connections') returns its owner and the list name.
+        /// </summary>
+        private static (IEngineeringObject Target, string Path, string? ListName) ResolveHmiObject(IEngineeringObject root, string objectPath)
         {
             var segments = objectPath.Split(new[] { '/' }, StringSplitOptions.RemoveEmptyEntries).Select(s => s.Trim()).ToList();
             IEngineeringObject current = root;
@@ -126,52 +131,28 @@ namespace TiaMcpServer.Siemens
             for (var i = 0; i < segments.Count; i++)
             {
                 var segment = segments[i];
-                var compositionName = CompositionNames(current).FirstOrDefault(n => n.Equals(segment, StringComparison.OrdinalIgnoreCase));
+                var (name, held) = FindChild(current, segment);
 
-                if (compositionName != null && current.GetComposition(compositionName) is IEngineeringObject single)
+                if (held is IEngineeringObject single)
                 {
-                    // a composition that holds one object is walked like a part object
                     current = single;
-                    path.Add(compositionName);
+                    path.Add(name!);
                     continue;
                 }
 
-                if (compositionName != null)
+                if (held is IEnumerable list)
                 {
                     if (i + 1 >= segments.Count)
                     {
-                        throw new PortalException(PortalErrorCode.InvalidParams,
-                            $"'{string.Join("/", segments.Take(i + 1))}' is a list; add an item name, e.g. '{segment}/<name>', or read '{string.Join("/", path)}' to see its item names.");
+                        return (current, string.Join("/", path), name);
                     }
 
                     var key = segments[++i];
-                    current = FindCompositionItem((IEngineeringComposition)current.GetComposition(compositionName), key)
+                    current = FindListItem(list, key)
                         ?? throw new PortalException(PortalErrorCode.NotFound,
-                            $"'{compositionName}' of '{(path.Count == 0 ? "the HMI software" : string.Join("/", path))}' has no item '{key}'.");
-                    path.Add(compositionName);
+                            $"'{string.Join("/", path.Concat(new[] { name! }))}' has no item '{key}'. Read '{string.Join("/", path.Concat(new[] { name! }))}' to list its items.");
+                    path.Add(name!);
                     path.Add(key);
-                    continue;
-                }
-
-                var part = current.GetAttributeInfos().FirstOrDefault(a => a.Name.Equals(segment, StringComparison.OrdinalIgnoreCase));
-                object? value = null;
-
-                if (part != null)
-                {
-                    try
-                    {
-                        value = current.GetAttribute(part.Name);
-                    }
-                    catch (Exception)
-                    {
-                        value = null;
-                    }
-                }
-
-                if (value is IEngineeringObject partObject)
-                {
-                    current = partObject;
-                    path.Add(part!.Name);
                     continue;
                 }
 
@@ -180,15 +161,53 @@ namespace TiaMcpServer.Siemens
                     "Read it without this segment to see its 'compositions' and 'parts'.");
             }
 
-            return (current, string.Join("/", path));
+            return (current, string.Join("/", path), null);
         }
 
-        private static IEngineeringObject? FindCompositionItem(IEngineeringComposition composition, string key)
+        /// <summary>The composition, part object or linked-object list of 'owner' named 'segment' (case-insensitive).</summary>
+        private static (string? Name, object? Held) FindChild(IEngineeringObject owner, string segment)
+        {
+            var compositionName = CompositionNames(owner).FirstOrDefault(n => n.Equals(segment, StringComparison.OrdinalIgnoreCase));
+
+            if (compositionName != null)
+            {
+                try
+                {
+                    return (compositionName, owner.GetComposition(compositionName));
+                }
+                catch (Exception)
+                {
+                    return (null, null);
+                }
+            }
+
+            var attribute = owner.GetAttributeInfos().FirstOrDefault(a => a.Name.Equals(segment, StringComparison.OrdinalIgnoreCase));
+
+            if (attribute == null)
+            {
+                return (null, null);
+            }
+
+            try
+            {
+                var value = owner.GetAttribute(attribute.Name);
+
+                return value is IEngineeringObject || IsObjectList(value) ? (attribute.Name, value) : (null, null);
+            }
+            catch (Exception)
+            {
+                return (null, null);
+            }
+        }
+
+        private static bool IsObjectList(object? value) => value is IEnumerable && value is not string;
+
+        private static IEngineeringObject? FindListItem(IEnumerable list, string key)
         {
             var index = ParseItemIndex(key);
             var position = 0;
 
-            foreach (var item in composition.OfType<IEngineeringObject>())
+            foreach (var item in list.OfType<IEngineeringObject>())
             {
                 if (index.HasValue ? position == index.Value : string.Equals(ItemName(item), key, StringComparison.OrdinalIgnoreCase))
                 {
@@ -199,6 +218,67 @@ namespace TiaMcpServer.Siemens
             }
 
             return null;
+        }
+
+        /// <summary>A list as its own node: count and item names, or the items read in full with depth 1 and more.</summary>
+        private static HmiObjectNode ReadHmiList(IEngineeringObject owner, string ownerPath, string listName, int depth, HmiObjectWalk walk)
+        {
+            var listPath = (ownerPath.Length == 0 ? string.Empty : ownerPath + "/") + listName;
+            var (_, held) = FindChild(owner, listName);
+            var items = (held as IEnumerable)?.OfType<IEngineeringObject>().ToList() ?? new List<IEngineeringObject>();
+            var entry = ListEntry(listName, items, listPath, Math.Max(depth, 1) - 1, expand: depth > 0, walk);
+
+            if (walk.IncludeMeta && held is IEngineeringComposition composition)
+            {
+                entry.CreatableTypes = CreatableTypes(composition);
+            }
+
+            return new HmiObjectNode
+            {
+                Path = listPath,
+                TypeName = "List",
+                Compositions = new List<HmiObjectComposition> { entry }
+            };
+        }
+
+        private static HmiObjectComposition ListEntry(string name, IList<IEngineeringObject> items, string listPath, int childDepth, bool expand, HmiObjectWalk walk)
+        {
+            var entry = new HmiObjectComposition { Name = name, Count = items.Count };
+
+            for (var position = 0; position < items.Count && position < walk.MaxItems; position++)
+            {
+                if (walk.OutOfBudget())
+                {
+                    break;
+                }
+
+                var item = items[position];
+                var key = ItemName(item) ?? $"[{position}]";
+
+                if (expand)
+                {
+                    (entry.Items ??= new List<HmiObjectNode>()).Add(ReadHmiObject(item, listPath + "/" + key, childDepth, walk, isSoftwareRoot: false));
+                }
+                else
+                {
+                    (entry.ItemNames ??= new List<string>()).Add(key);
+                }
+            }
+
+            return entry;
+        }
+
+        private static List<string>? CreatableTypes(IEngineeringComposition composition)
+        {
+            try
+            {
+                return composition.GetCreationInfos().Select(c => c.Type?.Name ?? "?").Distinct().ToList();
+            }
+            catch (Exception)
+            {
+                // not every composition reports creation infos
+                return null;
+            }
         }
 
         private static int? ParseItemIndex(string key)
@@ -257,6 +337,8 @@ namespace TiaMcpServer.Siemens
                 .Where(a => !compositionNames.Contains(a.Name, StringComparer.Ordinal))
                 .ToList();
 
+            List<HmiObjectComposition>? linkedLists = null;
+
             if (!isSoftwareRoot)
             {
                 var readable = infos
@@ -285,11 +367,12 @@ namespace TiaMcpServer.Siemens
                         continue;
                     }
 
-                    if (value is IEnumerable && value is not string)
+                    if (IsObjectList(value))
                     {
-                        // associations (e.g. a list of linked objects) are not followed; say what they hold
-                        var count = (value as ICollection)?.Count ?? ((IEnumerable)value).Cast<object>().Count();
-                        (node.Attributes ??= new Dictionary<string, string?>(StringComparer.Ordinal))[name] = $"{count} linked object(s)";
+                        // a list held in an attribute (e.g. LanguageAndFonts) is shown like a composition
+                        var linked = ((IEnumerable)value!).OfType<IEngineeringObject>().ToList();
+                        var listPath = (path.Length == 0 ? string.Empty : path + "/") + name;
+                        (linkedLists ??= new List<HmiObjectComposition>()).Add(ListEntry(name, linked, listPath, depth - 1, expand: depth > 0, walk));
                         continue;
                     }
 
@@ -338,48 +421,22 @@ namespace TiaMcpServer.Siemens
                     continue;
                 }
 
-                var entry = new HmiObjectComposition { Name = compositionName, Count = composition.Count };
+                var entry = isSoftwareRoot
+                    ? new HmiObjectComposition { Name = compositionName, Count = composition.Count }
+                    : ListEntry(compositionName, composition.OfType<IEngineeringObject>().ToList(),
+                        (path.Length == 0 ? string.Empty : path + "/") + compositionName, depth - 1, expand: depth > 0, walk);
 
                 if (walk.IncludeMeta)
                 {
-                    try
-                    {
-                        entry.CreatableTypes = composition.GetCreationInfos().Select(c => c.Type?.Name ?? "?").Distinct().ToList();
-                    }
-                    catch (Exception)
-                    {
-                        // not every composition reports creation infos
-                    }
-                }
-
-                if (!isSoftwareRoot && composition.Count > 0)
-                {
-                    var position = 0;
-
-                    foreach (var item in composition.OfType<IEngineeringObject>())
-                    {
-                        if (position >= walk.MaxItems || walk.OutOfBudget())
-                        {
-                            break;
-                        }
-
-                        var key = ItemName(item) ?? $"[{position}]";
-
-                        if (depth > 0)
-                        {
-                            var childPath = (path.Length == 0 ? string.Empty : path + "/") + compositionName + "/" + key;
-                            (entry.Items ??= new List<HmiObjectNode>()).Add(ReadHmiObject(item, childPath, depth - 1, walk, isSoftwareRoot: false));
-                        }
-                        else
-                        {
-                            (entry.ItemNames ??= new List<string>()).Add(key);
-                        }
-
-                        position++;
-                    }
+                    entry.CreatableTypes = CreatableTypes(composition);
                 }
 
                 (node.Compositions ??= new List<HmiObjectComposition>()).Add(entry);
+            }
+
+            if (linkedLists != null)
+            {
+                (node.Compositions ??= new List<HmiObjectComposition>()).AddRange(linkedLists);
             }
 
             if (isSoftwareRoot)
