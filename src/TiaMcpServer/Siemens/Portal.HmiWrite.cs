@@ -466,7 +466,8 @@ namespace TiaMcpServer.Siemens
 
                 if (write == null)
                 {
-                    problems.Add(problem!);
+                    // The item hint does not fit a screen; the settable names follow below.
+                    problems.Add(problem!.Replace(" 'GetHmiScreenItemProperties' lists the names.", string.Empty));
                     continue;
                 }
 
@@ -496,7 +497,7 @@ namespace TiaMcpServer.Siemens
                     .Select(p => p.Path)
                     .ToList();
 
-                problems.Add($"Settable screen properties: {string.Join(", ", settable)}.");
+                problems[problems.Count - 1] += $" (settable screen properties: {string.Join(", ", settable)})";
                 ThrowIfProblems(problems, "Nothing was changed");
             }
 
@@ -961,10 +962,19 @@ namespace TiaMcpServer.Siemens
             }
         }
 
-        /// <summary>Sets the screen a screen window shows (HmiScreenWindow.Screen, a screen reference).</summary>
+        /// <summary>
+        /// Sets the screen a screen window shows. In V20 HmiScreenWindow.Screen is the screen's name
+        /// (a string, live 2026-12-21); a screen-typed property is set to the screen itself.
+        /// </summary>
         private static void SetScreenWindowContent(HmiScreenItemBase item, HmiScreen shown)
         {
             var property = item.GetType().GetProperty("Screen");
+
+            if (property != null && property.CanWrite && property.PropertyType == typeof(string))
+            {
+                property.SetValue(item, shown.Name);
+                return;
+            }
 
             if (property == null || !property.CanWrite || !property.PropertyType.IsAssignableFrom(typeof(HmiScreen)))
             {

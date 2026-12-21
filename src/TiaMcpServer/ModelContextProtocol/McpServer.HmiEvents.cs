@@ -50,7 +50,7 @@ namespace TiaMcpServer.ModelContextProtocol
                 var updated = result.Changes.Count(c => c.Action == "Updated");
 
                 return EventScriptsWritten(result, created + updated == 0,
-                    $"Event '{EventLabel(eventType, propertyName)}' on screen '{screenName}': {created} created, {updated} updated, {result.Changes.Count - created - updated} unchanged.");
+                    $"Event '{EventLabel(eventType, propertyName, result)}' on screen '{screenName}': {created} created, {updated} updated, {result.Changes.Count - created - updated} unchanged.");
             });
         }
 
@@ -72,12 +72,14 @@ namespace TiaMcpServer.ModelContextProtocol
                     nameof(DeleteHmiItemEventScript), propertyName);
 
                 return EventScriptsWritten(result, result.Changes.Count == 0,
-                    $"Event '{EventLabel(eventType, propertyName)}' on screen '{screenName}': {result.Changes.Count} script(s) deleted.");
+                    $"Event '{EventLabel(eventType, propertyName, result)}' on screen '{screenName}': {result.Changes.Count} script(s) deleted.");
             });
         }
 
-        private static string EventLabel(string eventType, string propertyName) =>
-            string.IsNullOrWhiteSpace(propertyName) ? eventType : $"{propertyName.Trim()}.{eventType}";
+        /// <summary>The event as TIA Portal names it ('ProcessValue.Change' for 'ValueChanged'), else as given.</summary>
+        private static string EventLabel(string eventType, string propertyName, Portal.HmiEventScriptResult result) =>
+            string.IsNullOrWhiteSpace(propertyName) ? eventType
+                : result.Changes.FirstOrDefault()?.EventType ?? $"{propertyName.Trim()}.{eventType}";
 
         private static ResponseHmiEventScriptWrite EventScriptsWritten(Portal.HmiEventScriptResult result, bool nothingChanged, string message)
         {

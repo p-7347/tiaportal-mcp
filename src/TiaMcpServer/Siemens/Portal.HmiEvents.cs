@@ -302,7 +302,7 @@ namespace TiaMcpServer.Siemens
             if (!Enum.TryParse<PropertyEventType>(name, true, out var type) || !Enum.IsDefined(typeof(PropertyEventType), type) ||
                 string.Equals(name, "None", StringComparison.OrdinalIgnoreCase) || int.TryParse(name, out _))
             {
-                problems.Add($"'{eventType}' is not a property event. With 'propertyName' the event is 'Change' (the value changed) or 'QualityCodeChange'.");
+                problems.Add($"'{eventType}' is not a property event. With 'propertyName' the event is 'Change' (the value changed) or 'QualityCodeChange'");
                 return null;
             }
 
@@ -321,7 +321,7 @@ namespace TiaMcpServer.Siemens
 
             if (property == null)
             {
-                problems.Add($"'{ownerName}' ({EventOwnerKind(owner)}) has no property '{propertyName}'. 'GetHmiScreenItemProperties' lists the names, e.g. 'ProcessValue' of an IO field.");
+                problems.Add($"'{ownerName}' ({EventOwnerKind(owner)}) has no property '{propertyName}'. 'GetHmiScreenItemProperties' lists the names, e.g. 'ProcessValue' of an IO field");
                 return null;
             }
 
