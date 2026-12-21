@@ -2231,20 +2231,21 @@ Use the CreateHmiScreen tool with these parameters:
 - name: {name}{OptionalParameter("width", width)}{OptionalParameter("height", height)}{OptionalParameter("screenNumber", screenNumber)}";
         }
 
-        [McpServerPrompt(Name = "UpdateHmiScreen"), Description("Change the size or screen number of a WinCC Unified screen")]
-        public static string UpdateHmiScreen(string softwarePath, string screenName, string width = "", string height = "", string screenNumber = "")
+        [McpServerPrompt(Name = "UpdateHmiScreen"), Description("Change the size, screen number or background of a WinCC Unified screen")]
+        public static string UpdateHmiScreen(string softwarePath, string screenName, string width = "", string height = "", string screenNumber = "", string properties = "")
         {
-            return $@"Change the size or screen number of an existing WinCC Unified screen.
+            return $@"Change the size, screen number or other own properties (background color, fill pattern, Enabled) of an existing WinCC Unified screen.
 
 Common parameter values:
 - softwarePath: path of the WinCC Unified HMI software, e.g. 'HMI_1/HMI_RT_1'
 - screenName: name of the screen, e.g. '1000 Manual Main'
 - width, height: optional new size in pixels; empty keeps the current value
 - screenNumber: optional new screen number
+- properties: optional JSON object of other screen properties, e.g. '{{""BackColor"":""#2D2D2D""}}'
 
 Use the UpdateHmiScreen tool with these parameters:
 - softwarePath: {softwarePath}
-- screenName: {screenName}{OptionalParameter("width", width)}{OptionalParameter("height", height)}{OptionalParameter("screenNumber", screenNumber)}";
+- screenName: {screenName}{OptionalParameter("width", width)}{OptionalParameter("height", height)}{OptionalParameter("screenNumber", screenNumber)}{OptionalParameter("properties", properties)}";
         }
 
         [McpServerPrompt(Name = "DeleteHmiScreen"), Description("Delete a WinCC Unified screen")]
@@ -2262,25 +2263,26 @@ Use the DeleteHmiScreen tool with these parameters:
         }
 
         [McpServerPrompt(Name = "CreateHmiScreenItem"), Description("Create an item on a WinCC Unified screen")]
-        public static string CreateHmiScreenItem(string softwarePath, string screenName, string kind, string name, string left = "", string top = "", string width = "", string height = "", string text = "", string tag = "", string eventType = "", string scriptCode = "")
+        public static string CreateHmiScreenItem(string softwarePath, string screenName, string kind, string name, string left = "", string top = "", string width = "", string height = "", string text = "", string tag = "", string eventType = "", string scriptCode = "", string contentScreen = "")
         {
             return $@"Create a button, IO field, text, label, rectangle or other item on a WinCC Unified screen, optionally with a text and a process tag.
 
 Common parameter values:
 - softwarePath: path of the WinCC Unified HMI software, e.g. 'HMI_1/HMI_RT_1'
 - screenName: name of the screen
-- kind: item kind, e.g. 'Button', 'IOField', 'Text', 'Label', 'Rectangle'
+- kind: item kind, e.g. 'Button', 'IOField', 'Text', 'Label', 'Rectangle', 'SymbolicIOField', 'ToggleSwitch', 'Bar', 'Gauge', 'Circle', 'Line', 'ScreenWindow', 'AlarmControl', 'TrendControl'
 - name: name of the new item
 - left, top, width, height: optional position and size in pixels
 - text: optional text; plain text is accepted
 - tag: optional HMI tag for the process value
 - eventType, scriptCode: optional event script, e.g. 'Tapped' with 'Tags(""Btn_Sel"").Write(1);'
+- contentScreen: optional, for a ScreenWindow the screen it shows
 
 Use the CreateHmiScreenItem tool with these parameters:
 - softwarePath: {softwarePath}
 - screenName: {screenName}
 - kind: {kind}
-- name: {name}{OptionalParameter("left", left)}{OptionalParameter("top", top)}{OptionalParameter("width", width)}{OptionalParameter("height", height)}{OptionalParameter("text", text)}{OptionalParameter("tag", tag)}{OptionalParameter("eventType", eventType)}{OptionalParameter("scriptCode", scriptCode)}";
+- name: {name}{OptionalParameter("left", left)}{OptionalParameter("top", top)}{OptionalParameter("width", width)}{OptionalParameter("height", height)}{OptionalParameter("text", text)}{OptionalParameter("tag", tag)}{OptionalParameter("eventType", eventType)}{OptionalParameter("scriptCode", scriptCode)}{OptionalParameter("contentScreen", contentScreen)}";
         }
 
         [McpServerPrompt(Name = "UpdateHmiScreenItem"), Description("Change position, size, text or visibility of a screen item")]
@@ -3113,14 +3115,15 @@ Use the CopyHmiItemStyle tool with these parameters:
         }
 
         [McpServerPrompt(Name = "SetHmiItemEventScript"), Description("Create or replace an event script on WinCC Unified screen items")]
-        public static string SetHmiItemEventScript(string softwarePath, string screenName, string eventType, string scriptCode, string itemNames = "", string itemRegex = "", string itemValues = "", string onScreen = "", string globalDefinitionAreaScriptCode = "", string async = "")
+        public static string SetHmiItemEventScript(string softwarePath, string screenName, string eventType, string scriptCode, string itemNames = "", string itemRegex = "", string itemValues = "", string onScreen = "", string globalDefinitionAreaScriptCode = "", string async = "", string propertyName = "")
         {
             return $@"Create or replace the JavaScript of one event on one or many WinCC Unified screen items, or on the screen itself.
 
 Common parameter values:
-- eventType: 'Tapped' (click), 'Down' (press), 'Up' (release); for a screen 'Loaded'
+- eventType: 'Tapped' (click), 'Down' (press), 'Up' (release); for a screen 'Loaded'; with propertyName 'Change'
 - itemNames: comma separated names, or itemRegex: a regular expression over the names
-- itemValues: optional JSON object of item name to value; '{{item}}' and '{{value}}' in scriptCode are replaced per item{OptionalParameter("itemNames", itemNames)}{OptionalParameter("itemRegex", itemRegex)}{OptionalParameter("itemValues", itemValues)}{OptionalParameter("onScreen", onScreen)}{OptionalParameter("globalDefinitionAreaScriptCode", globalDefinitionAreaScriptCode)}{OptionalParameter("async", async)}
+- itemValues: optional JSON object of item name to value; '{{item}}' and '{{value}}' in scriptCode are replaced per item
+- propertyName: optional property whose change runs the script, e.g. 'ProcessValue'{OptionalParameter("itemNames", itemNames)}{OptionalParameter("itemRegex", itemRegex)}{OptionalParameter("itemValues", itemValues)}{OptionalParameter("onScreen", onScreen)}{OptionalParameter("globalDefinitionAreaScriptCode", globalDefinitionAreaScriptCode)}{OptionalParameter("async", async)}{OptionalParameter("propertyName", propertyName)}
 
 Use the SetHmiItemEventScript tool with these parameters:
 - softwarePath: {softwarePath}
@@ -3130,13 +3133,14 @@ Use the SetHmiItemEventScript tool with these parameters:
         }
 
         [McpServerPrompt(Name = "DeleteHmiItemEventScript"), Description("Delete an event script from WinCC Unified screen items")]
-        public static string DeleteHmiItemEventScript(string softwarePath, string screenName, string eventType, string itemNames = "", string itemRegex = "", string onScreen = "")
+        public static string DeleteHmiItemEventScript(string softwarePath, string screenName, string eventType, string itemNames = "", string itemRegex = "", string onScreen = "", string propertyName = "")
         {
             return $@"Delete the script of one event on one or many WinCC Unified screen items, or on the screen itself.
 
 Common parameter values:
-- eventType: e.g. 'Tapped', 'Down', 'Up', 'Loaded'
-- itemNames: comma separated names, or itemRegex: a regular expression over the names{OptionalParameter("itemNames", itemNames)}{OptionalParameter("itemRegex", itemRegex)}{OptionalParameter("onScreen", onScreen)}
+- eventType: e.g. 'Tapped', 'Down', 'Up', 'Loaded'; with propertyName 'Change'
+- itemNames: comma separated names, or itemRegex: a regular expression over the names
+- propertyName: optional property of a property change event, e.g. 'ProcessValue'{OptionalParameter("itemNames", itemNames)}{OptionalParameter("itemRegex", itemRegex)}{OptionalParameter("onScreen", onScreen)}{OptionalParameter("propertyName", propertyName)}
 
 Use the DeleteHmiItemEventScript tool with these parameters:
 - softwarePath: {softwarePath}
