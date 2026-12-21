@@ -195,6 +195,8 @@ namespace TiaMcpServer.Siemens
                 return result;
             }
 
+            AddPropertyEvents(owner, result);
+
             foreach (var handler in handlers)
             {
                 var eventType = handler.GetType().GetProperty("EventType")?.GetValue(handler);
@@ -214,6 +216,38 @@ namespace TiaMcpServer.Siemens
             }
 
             return result;
+        }
+
+        /// <summary>Property events (Change / QualityCodeChange of e.g. ProcessValue), reported as '&lt;property&gt;.&lt;event&gt;'.</summary>
+        private static void AddPropertyEvents(object owner, List<HmiEventDescription> result)
+        {
+            if (owner is not UIBase ui)
+            {
+                return;
+            }
+
+            try
+            {
+                foreach (var handler in ui.PropertyEventHandlers)
+                {
+                    if ((object)handler.Script is not global::Siemens.Engineering.HmiUnified.UI.Dynamization.Script.IHmiScript script)
+                    {
+                        continue;
+                    }
+
+                    result.Add(new HmiEventDescription
+                    {
+                        EventType = $"{handler.PropertyName}.{handler.EventType}",
+                        ScriptCode = script.ScriptCode,
+                        GlobalDefinitionAreaScriptCode = string.IsNullOrWhiteSpace(script.GlobalDefinitionAreaScriptCode) ? null : script.GlobalDefinitionAreaScriptCode,
+                        Async = script.Async
+                    });
+                }
+            }
+            catch (Exception)
+            {
+                // Property events are an addition to the item events; a refusal here leaves them out.
+            }
         }
 
         /// <summary>The plain text of a Unified rich text value such as '&lt;body&gt;&lt;p&gt;Main&lt;/p&gt;&lt;/body&gt;'; null when empty.</summary>
@@ -245,6 +279,43 @@ namespace TiaMcpServer.Siemens
             ["Text"] = nameof(HmiText),
             ["Rectangle"] = nameof(HmiRectangle)
         };
+
+        /// <summary>
+        /// Further kinds CreateHmiScreenItem accepts (2026-12-21), created through the generic
+        /// HmiScreenItemBaseComposition.Create&lt;T&gt;. Kept apart from HmiItemKinds so that the kind
+        /// names GetHmiScreenItems reports for existing items stay as they were (e.g. 'HmiBar').
+        /// Faceplates have their own tool (CreateHmiFaceplate).
+        /// </summary>
+        public static readonly IReadOnlyDictionary<string, Type> HmiMoreItemKinds = new Dictionary<string, Type>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["SymbolicIOField"] = typeof(HmiSymbolicIOField),
+            ["ToggleSwitch"] = typeof(HmiToggleSwitch),
+            ["CheckBoxGroup"] = typeof(HmiCheckBoxGroup),
+            ["RadioButtonGroup"] = typeof(HmiRadioButtonGroup),
+            ["ListBox"] = typeof(HmiListBox),
+            ["Bar"] = typeof(HmiBar),
+            ["Gauge"] = typeof(HmiGauge),
+            ["Slider"] = typeof(HmiSlider),
+            ["Clock"] = typeof(HmiClock),
+            ["TouchArea"] = typeof(HmiTouchArea),
+            ["ScreenWindow"] = typeof(HmiScreenWindow),
+            ["Line"] = typeof(HmiLine),
+            ["Polyline"] = typeof(HmiPolyline),
+            ["Polygon"] = typeof(HmiPolygon),
+            ["Circle"] = typeof(HmiCircle),
+            ["Ellipse"] = typeof(HmiEllipse),
+            ["GraphicView"] = typeof(HmiGraphicView),
+            ["AlarmControl"] = typeof(HmiAlarmControl),
+            ["TrendControl"] = typeof(HmiTrendControl),
+            ["FunctionTrendControl"] = typeof(HmiFunctionTrendControl),
+            ["MediaControl"] = typeof(HmiMediaControl),
+            ["WebControl"] = typeof(HmiWebControl),
+            ["SystemDiagnosisControl"] = typeof(HmiSystemDiagnosisControl),
+            ["DetailedParameterControl"] = typeof(HmiDetailedParameterControl),
+            ["ProcessControl"] = typeof(HmiProcessControl)
+        };
+
+        private static IEnumerable<string> CreatableHmiItemKinds => HmiItemKinds.Keys.Concat(HmiMoreItemKinds.Keys);
 
         public HmiScreen CreateHmiScreen(string softwarePath, string name, uint? width = null, uint? height = null, ushort? screenNumber = null)
         {
@@ -279,21 +350,34 @@ namespace TiaMcpServer.Siemens
             public ushort OldScreenNumber { get; set; }
             public HmiScreen Screen { get; set; } = null!;
             public BackupResult Backup { get; set; } = new BackupResult();
+
+            /// <summary>Other screen properties changed through 'properties' (BackColor, ...), as read back.</summary>
+            public List<HmiItemPropertyChange> Properties { get; set; } = new List<HmiItemPropertyChange>();
         }
+
+        /// <summary>Screen properties UpdateHmiScreen's 'properties' leaves to their own arguments or tools.</summary>
+        private static readonly HashSet<string> ScreenPropertiesElsewhere = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "Name", "Width", "Height", "ScreenNumber"
+        };
 
         /// <summary>
         /// Changes the size and/or screen number of an existing screen. Every argument left null keeps
         /// the current value. The old values are written to a .json backup first.
         /// </summary>
-        public HmiScreenUpdate UpdateHmiScreen(string softwarePath, string screenName, uint? width, uint? height, ushort? screenNumber, string toolName)
+        /// <param name="properties">Other screen properties as path to value text, e.g. 'BackColor' = '#FFFFFF'; may be empty.</param>
+        public HmiScreenUpdate UpdateHmiScreen(string softwarePath, string screenName, uint? width, uint? height, ushort? screenNumber, string toolName,
+            IReadOnlyList<KeyValuePair<string, string>>? properties = null)
         {
             return Operation.Run(_logger, nameof(UpdateHmiScreen), PortalErrorCode.RenameFailed,
                 () =>
                 {
-                    if (!width.HasValue && !height.HasValue && !screenNumber.HasValue)
+                    properties ??= Array.Empty<KeyValuePair<string, string>>();
+
+                    if (!width.HasValue && !height.HasValue && !screenNumber.HasValue && properties.Count == 0)
                     {
                         throw new PortalException(PortalErrorCode.InvalidParams,
-                            "Nothing to change: give 'width', 'height' and/or 'screenNumber'.");
+                            "Nothing to change: give 'width', 'height', 'screenNumber' and/or 'properties'.");
                     }
 
                     if (width == 0 || height == 0)
@@ -302,6 +386,7 @@ namespace TiaMcpServer.Siemens
                     }
 
                     var screen = RequireHmiScreen(RequireHmiSoftware(softwarePath), screenName);
+                    var writes = ResolveScreenProperties(screen, properties);
 
                     var result = new HmiScreenUpdate
                     {
@@ -317,7 +402,8 @@ namespace TiaMcpServer.Siemens
                         screen = screen.Name,
                         width = result.OldWidth,
                         height = result.OldHeight,
-                        screenNumber = result.OldScreenNumber
+                        screenNumber = result.OldScreenNumber,
+                        properties = writes.Select(w => new { property = w.Path, value = PropertyText(w.Before) }).ToList()
                     }, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
 
                     result.Backup = WriteBackup(toolName, $"{softwarePath}/{screen.Name}", true,
@@ -327,9 +413,94 @@ namespace TiaMcpServer.Siemens
                     if (height.HasValue) screen.Height = height.Value;
                     if (screenNumber.HasValue) screen.ScreenNumber = screenNumber.Value;
 
+                    foreach (var write in writes)
+                    {
+                        if (!Equals(write.Before, write.Value))
+                        {
+                            write.Owner.SetAttribute(write.Attribute, write.Value);
+                        }
+
+                        object? after;
+
+                        try
+                        {
+                            after = write.Owner.GetAttribute(write.Attribute);
+                        }
+                        catch (Exception)
+                        {
+                            after = write.Value;
+                        }
+
+                        result.Properties.Add(new HmiItemPropertyChange
+                        {
+                            Item = screen.Name,
+                            Property = write.Path,
+                            Before = PropertyText(write.Before),
+                            After = PropertyText(after)
+                        });
+                    }
+
                     return result;
                 },
                 ("softwarePath", softwarePath), ("screenName", screenName));
+        }
+
+        /// <summary>
+        /// Resolves and converts every screen property before anything is written; a wrong name or
+        /// value lists the screen's settable properties.
+        /// </summary>
+        private static List<ItemPropertyWrite> ResolveScreenProperties(HmiScreen screen, IReadOnlyList<KeyValuePair<string, string>> properties)
+        {
+            var writes = new List<ItemPropertyWrite>();
+            var problems = new List<string>();
+
+            foreach (var pair in properties)
+            {
+                if (ScreenPropertiesElsewhere.Contains(pair.Key.Trim()))
+                {
+                    problems.Add($"'{pair.Key}' has its own argument ('width', 'height', 'screenNumber'); a screen is renamed in TIA Portal.");
+                    continue;
+                }
+
+                var write = ResolveObjectProperty(screen, screen.Name, "screen", pair.Key, out var problem);
+
+                if (write == null)
+                {
+                    problems.Add(problem!);
+                    continue;
+                }
+
+                if (write.Before is MultilingualText)
+                {
+                    problems.Add($"{screen.Name}.{pair.Key} is a text, which this tool does not set.");
+                    continue;
+                }
+
+                try
+                {
+                    write.Value = ConvertPropertyValue(NormalizeColorText(pair.Value, write.Before), write.Before!.GetType(), $"{screen.Name}.{pair.Key}");
+                }
+                catch (PortalException pex)
+                {
+                    problems.Add(pex.Message);
+                    continue;
+                }
+
+                writes.Add(write);
+            }
+
+            if (problems.Count > 0)
+            {
+                var settable = ReadItemProperties(screen, string.Empty, 1)
+                    .Where(p => p.Value != null && IsPlainValue(p.Value) && !ScreenPropertiesElsewhere.Contains(p.Path))
+                    .Select(p => p.Path)
+                    .ToList();
+
+                problems.Add($"Settable screen properties: {string.Join(", ", settable)}.");
+                ThrowIfProblems(problems, "Nothing was changed");
+            }
+
+            return writes;
         }
 
         public bool DeleteHmiScreen(string softwarePath, string screenName)
@@ -355,7 +526,8 @@ namespace TiaMcpServer.Siemens
             string? text = null,
             string? tag = null,
             string? eventType = null,
-            string? scriptCode = null)
+            string? scriptCode = null,
+            string? contentScreen = null)
         {
             return Operation.Run(_logger, nameof(CreateHmiScreenItem), PortalErrorCode.CreateFailed,
                 () =>
@@ -368,13 +540,20 @@ namespace TiaMcpServer.Siemens
                             "'eventType' and 'scriptCode' go together: give both to add an event script, e.g. 'Tapped' with the script body.");
                     }
 
-                    if (!HmiItemKinds.ContainsKey(kind))
+                    if (!HmiItemKinds.ContainsKey(kind) && !HmiMoreItemKinds.ContainsKey(kind))
                     {
                         throw new PortalException(PortalErrorCode.InvalidParams,
-                            $"Unknown screen item kind '{kind}'. Supported: {string.Join(", ", HmiItemKinds.Keys)}.");
+                            $"Unknown screen item kind '{kind}'. Supported: {string.Join(", ", CreatableHmiItemKinds)}. A faceplate: 'CreateHmiFaceplate'.");
                     }
 
-                    var screen = RequireHmiScreen(RequireHmiSoftware(softwarePath), screenName);
+                    if (!string.IsNullOrWhiteSpace(contentScreen) && !string.Equals(kind, "ScreenWindow", StringComparison.OrdinalIgnoreCase))
+                    {
+                        throw new PortalException(PortalErrorCode.InvalidParams, "'contentScreen' is the screen a ScreenWindow shows; it applies to kind 'ScreenWindow' only.");
+                    }
+
+                    var hmi = RequireHmiSoftware(softwarePath);
+                    var screen = RequireHmiScreen(hmi, screenName);
+                    var shown = string.IsNullOrWhiteSpace(contentScreen) ? null : RequireHmiScreen(hmi, contentScreen!.Trim());
 
                     if (screen.ScreenItems.Find(name) != null)
                     {
@@ -382,23 +561,30 @@ namespace TiaMcpServer.Siemens
                             $"Screen '{screenName}' already has an item named '{name}'.");
                     }
 
-                    HmiScreenItemBase item = HmiItemKinds[kind] switch
-                    {
-                        nameof(HmiButton) => screen.ScreenItems.Create<HmiButton>(name),
-                        nameof(HmiIOField) => screen.ScreenItems.Create<HmiIOField>(name),
-                        nameof(HmiTextBox) => screen.ScreenItems.Create<HmiTextBox>(name),
-                        nameof(HmiText) => screen.ScreenItems.Create<HmiText>(name),
-                        _ => screen.ScreenItems.Create<HmiRectangle>(name)
-                    };
+                    HmiScreenItemBase item = HmiMoreItemKinds.TryGetValue(kind, out var moreType)
+                        ? CreateHmiItemOfType(screen, moreType, kind, name)
+                        : HmiItemKinds[kind] switch
+                        {
+                            nameof(HmiButton) => screen.ScreenItems.Create<HmiButton>(name),
+                            nameof(HmiIOField) => screen.ScreenItems.Create<HmiIOField>(name),
+                            nameof(HmiTextBox) => screen.ScreenItems.Create<HmiTextBox>(name),
+                            nameof(HmiText) => screen.ScreenItems.Create<HmiText>(name),
+                            _ => screen.ScreenItems.Create<HmiRectangle>(name)
+                        };
 
                     ApplyHmiItemProperties(item, left, top, width, height, text);
 
+                    if (shown != null)
+                    {
+                        SetScreenWindowContent(item, shown);
+                    }
+
                     if (!string.IsNullOrEmpty(tag))
                     {
-                        if (item is not HmiIOField)
+                        if (!HasAttribute(item, "ProcessValue"))
                         {
                             throw new PortalException(PortalErrorCode.InvalidParams,
-                                $"'tag' on create binds an IO field's ProcessValue; for a {kind} use 'SetHmiTagDynamization' with the property to dynamize.");
+                                $"'tag' on create binds the item's ProcessValue, which a {kind} does not have; use 'SetHmiTagDynamization' with the property to dynamize.");
                         }
 
                         BindTag(item, "ProcessValue", tag!);
@@ -757,8 +943,111 @@ namespace TiaMcpServer.Siemens
                     $"Screen '{screenName}' has no item named '{itemName}'. Use 'GetHmiScreenItems' to list them.");
         }
 
+        /// <summary>Create&lt;T&gt; for a kind known only as a Type (HmiMoreItemKinds).</summary>
+        private static HmiScreenItemBase CreateHmiItemOfType(HmiScreen screen, Type type, string kind, string name)
+        {
+            var create = typeof(HmiScreenItemBaseComposition).GetMethods()
+                .First(m => m.Name == "Create" && m.IsGenericMethodDefinition && m.GetParameters().Length == 1)
+                .MakeGenericMethod(type);
+
+            try
+            {
+                return (HmiScreenItemBase)create.Invoke(screen.ScreenItems, new object[] { name })!;
+            }
+            catch (System.Reflection.TargetInvocationException tex) when (tex.InnerException != null)
+            {
+                throw new PortalException(PortalErrorCode.CreateFailed,
+                    $"TIA Portal refused to create a {kind} ({type.Name}): {Operation.DescribeChain(tex.InnerException)}", null, tex.InnerException);
+            }
+        }
+
+        /// <summary>Sets the screen a screen window shows (HmiScreenWindow.Screen, a screen reference).</summary>
+        private static void SetScreenWindowContent(HmiScreenItemBase item, HmiScreen shown)
+        {
+            var property = item.GetType().GetProperty("Screen");
+
+            if (property == null || !property.CanWrite || !property.PropertyType.IsAssignableFrom(typeof(HmiScreen)))
+            {
+                throw new PortalException(PortalErrorCode.InvalidState,
+                    $"This Openness version gives a {item.GetType().Name} no writable screen reference; set the screen in TIA Portal.");
+            }
+
+            property.SetValue(item, shown);
+        }
+
+        private static bool HasAttribute(IEngineeringObject owner, string attribute)
+        {
+            try
+            {
+                return owner.GetAttributeInfos().Any(a => string.Equals(a.Name, attribute, StringComparison.Ordinal));
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        /// <summary>Writes a number to an attribute in the attribute's own numeric type (Radius, CenterX, ...).</summary>
+        private static void SetNumber(IEngineeringObject owner, string attribute, double value)
+        {
+            var current = owner.GetAttribute(attribute);
+            var type = current?.GetType() ?? typeof(int);
+            var rounded = Math.Round(value, MidpointRounding.AwayFromZero);
+
+            if (rounded < 0 && (type == typeof(uint) || type == typeof(ushort) || type == typeof(ulong) || type == typeof(byte)))
+            {
+                rounded = 0;
+            }
+
+            owner.SetAttribute(attribute, Convert.ChangeType(rounded, type, System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        private static double Number(IEngineeringObject owner, string attribute) =>
+            Convert.ToDouble(owner.GetAttribute(attribute) ?? 0, System.Globalization.CultureInfo.InvariantCulture);
+
+        /// <summary>
+        /// Position and size for shapes without Left/Top/Width/Height: a circle or ellipse is fitted
+        /// into the box (center = left + radius). Lines, polylines and polygons are surface shapes with
+        /// Left/Top/Width/Height. Values left null keep the current geometry.
+        /// </summary>
+        private static void ApplyShapeGeometry(HmiScreenItemBase item, int? left, int? top, uint? width, uint? height)
+        {
+            if (!left.HasValue && !top.HasValue && !width.HasValue && !height.HasValue)
+            {
+                return;
+            }
+
+            switch (item)
+            {
+                case HmiCircularShapeBase circle:
+                {
+                    var radius = width.HasValue || height.HasValue
+                        ? Math.Min(width ?? height!.Value, height ?? width!.Value) / 2.0
+                        : Number(circle, "Radius");
+
+                    if (width.HasValue || height.HasValue) SetNumber(circle, "Radius", radius);
+                    if (left.HasValue) SetNumber(circle, "CenterX", left.Value + radius);
+                    if (top.HasValue) SetNumber(circle, "CenterY", top.Value + radius);
+                    return;
+                }
+                case HmiEllipticalShapeBase ellipse:
+                {
+                    var radiusX = width.HasValue ? width.Value / 2.0 : Number(ellipse, "RadiusX");
+                    var radiusY = height.HasValue ? height.Value / 2.0 : Number(ellipse, "RadiusY");
+
+                    if (width.HasValue) SetNumber(ellipse, "RadiusX", radiusX);
+                    if (height.HasValue) SetNumber(ellipse, "RadiusY", radiusY);
+                    if (left.HasValue) SetNumber(ellipse, "CenterX", left.Value + radiusX);
+                    if (top.HasValue) SetNumber(ellipse, "CenterY", top.Value + radiusY);
+                    return;
+                }
+            }
+        }
+
         private static void ApplyHmiItemProperties(HmiScreenItemBase item, int? left, int? top, uint? width, uint? height, string? text)
         {
+            ApplyShapeGeometry(item, left, top, width, height);
+
             switch (item)
             {
                 case HmiWidgetBase widget:
@@ -778,6 +1067,15 @@ namespace TiaMcpServer.Siemens
                     if (top.HasValue) window.Top = top.Value;
                     if (width.HasValue) window.Width = width.Value;
                     if (height.HasValue) window.Height = height.Value;
+                    break;
+                case HmiCentricShapeBase:
+                    break;
+                default:
+                    // Items straight on HmiScreenItemBase (e.g. a touch area) carry the same attributes.
+                    if (left.HasValue && HasAttribute(item, "Left")) SetNumber(item, "Left", left.Value);
+                    if (top.HasValue && HasAttribute(item, "Top")) SetNumber(item, "Top", top.Value);
+                    if (width.HasValue && HasAttribute(item, "Width")) SetNumber(item, "Width", width.Value);
+                    if (height.HasValue && HasAttribute(item, "Height")) SetNumber(item, "Height", height.Value);
                     break;
             }
 

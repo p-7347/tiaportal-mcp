@@ -84,26 +84,32 @@ namespace TiaMcpServer.ModelContextProtocol
 
         [WriteTool]
         [McpServerTool(Name = "UpdateHmiScreen", Title = "Update HMI screen", Destructive = true, Idempotent = true, OpenWorld = false),
-         Description("Use to change the size (width, height) or screen number of an existing WinCC Unified screen, the screen's own 'Size and position' properties. Every argument left empty keeps the current value. The old values go to a .json backup; returns old and new values as read back. For items on the screen use 'UpdateHmiScreenItem'")]
+         Description("Use to change the size (width, height), screen number or other own properties (background color, background graphic, fill pattern, Enabled, alignment) of an existing WinCC Unified screen. Every argument left empty keeps the current value; all checked first, nothing changes when one is wrong. The old values go to a .json backup; returns old and new values as read back. For items on the screen use 'UpdateHmiScreenItem' / 'SetHmiScreenItemProperties'")]
         public static ResponseHmiScreenUpdate UpdateHmiScreen(
             [Description(HmiPathDescription)] string softwarePath,
             [Description("screenName: name of the screen, as 'GetHmiScreens' lists it, e.g. '1000 Manual Main'")] string screenName,
             [Description("width: optional new width in pixels, e.g. 1280")] uint? width = null,
             [Description("height: optional new height in pixels, e.g. 600")] uint? height = null,
-            [Description("screenNumber: optional new screen number, e.g. 1000")] ushort? screenNumber = null)
+            [Description("screenNumber: optional new screen number, e.g. 1000")] ushort? screenNumber = null,
+            [Description("properties: optional JSON object of other screen property to value, e.g. '{\"BackColor\":\"#2D2D2D\",\"BackFillPattern\":\"Solid\",\"Enabled\":true}'. Colors '#RRGGBB', '#AARRGGBB', 'R, G, B' or a name; enums by name. A wrong name lists the settable ones")] string properties = "")
         {
             return Guarded(nameof(UpdateHmiScreen), () =>
             {
-                var update = Portal.UpdateHmiScreen(softwarePath, screenName, width, height, screenNumber, nameof(UpdateHmiScreen));
+                var pairs = string.IsNullOrWhiteSpace(properties) ? null : ParsePropertyObject(properties);
+                var update = Portal.UpdateHmiScreen(softwarePath, screenName, width, height, screenNumber, nameof(UpdateHmiScreen), pairs);
                 var screen = update.Screen;
+                var changed = update.Properties.Where(p => !string.Equals(p.Before, p.After, StringComparison.Ordinal)).ToList();
 
                 return new ResponseHmiScreenUpdate
                 {
                     Message = $"Screen '{screen.Name}' updated: {update.OldWidth}x{update.OldHeight} -> {screen.Width}x{screen.Height}, " +
-                              $"screen number {update.OldScreenNumber} -> {screen.ScreenNumber}.",
+                              $"screen number {update.OldScreenNumber} -> {screen.ScreenNumber}" +
+                              (update.Properties.Count == 0 ? "." : $", {changed.Count} of {update.Properties.Count} other propert{(update.Properties.Count == 1 ? "y" : "ies")} changed" +
+                                  (changed.Count == 0 ? "." : $" ({string.Join(", ", changed.Select(p => $"{p.Property} {p.Before} -> {p.After}"))}).")),
                     Name = screen.Name,
                     Old = new ResponseHmiScreenInfo { Name = screen.Name, Width = update.OldWidth, Height = update.OldHeight, ScreenNumber = update.OldScreenNumber },
                     New = new ResponseHmiScreenInfo { Name = screen.Name, Width = screen.Width, Height = screen.Height, ScreenNumber = screen.ScreenNumber },
+                    Properties = update.Properties.Count == 0 ? null : update.Properties,
                     Backup = update.Backup.Path,
                     BackupWarning = update.Backup.Warning,
                     Meta = new JsonObject { ["timestamp"] = DateTime.Now, ["success"] = true }
@@ -127,24 +133,25 @@ namespace TiaMcpServer.ModelContextProtocol
 
         [WriteTool]
         [McpServerTool(Name = "CreateHmiScreenItem", Title = "Create HMI screen item", Destructive = true, OpenWorld = false),
-         Description("Add an item to a WinCC Unified screen: Button, IOField, Label, Text or Rectangle. Optionally set its position, size and text, for an IOField bind its ProcessValue to an HMI tag, and add one event script ('eventType' + 'scriptCode'). Returns the item as read back")]
+         Description("Add an item to a WinCC Unified screen: Button, IOField, Label, Text, Rectangle, and also SymbolicIOField, ToggleSwitch, CheckBoxGroup, RadioButtonGroup, ListBox, Bar, Gauge, Slider, Clock, TouchArea, ScreenWindow, Line, Polyline, Polygon, Circle, Ellipse, GraphicView, AlarmControl, TrendControl, FunctionTrendControl, MediaControl, WebControl, SystemDiagnosisControl, DetailedParameterControl, ProcessControl. Optionally set its position, size and text, bind its ProcessValue to an HMI tag (IOField, SymbolicIOField, Bar, Gauge, Slider, ...), choose the screen a ScreenWindow shows, and add one event script ('eventType' + 'scriptCode'). Other properties afterwards with 'SetHmiScreenItemProperties'. Returns the item as read back")]
         public static ResponseHmiScreenItemWrite CreateHmiScreenItem(
             [Description(HmiPathDescription)] string softwarePath,
             [Description("screenName: name of the screen")] string screenName,
-            [Description("kind: Button, IOField, Label, Text or Rectangle. Label is created as TIA Portal's 'Text field' (HmiTextBox)")] string kind,
+            [Description("kind: Button, IOField, Label, Text, Rectangle, SymbolicIOField, ToggleSwitch, CheckBoxGroup, RadioButtonGroup, ListBox, Bar, Gauge, Slider, Clock, TouchArea, ScreenWindow, Line, Polyline, Polygon, Circle, Ellipse, GraphicView, AlarmControl, TrendControl, FunctionTrendControl, MediaControl, WebControl, SystemDiagnosisControl, DetailedParameterControl or ProcessControl. Label is created as TIA Portal's 'Text field' (HmiTextBox)")] string kind,
             [Description("name: name of the new item, unique on the screen")] string name,
-            [Description("left: optional x position in pixels")] int? left = null,
+            [Description("left: optional x position in pixels. A Circle/Ellipse is fitted into left/top/width/height (center = left + radius)")] int? left = null,
             [Description("top: optional y position in pixels")] int? top = null,
             [Description("width: optional width in pixels")] uint? width = null,
             [Description("height: optional height in pixels")] uint? height = null,
             [Description("text: optional text for a Button, Label or Text, written to every project language. Plain text is stored as '<body><p>...</p></body>', a line break as '<br />'. No bold or color inside a text (Openness refuses it): use 'SetHmiScreenItemProperties' (Font.Weight, ForeColor) for the whole item")] string? text = null,
-            [Description("tag: optional HMI tag to bind to an IOField's ProcessValue. For other properties use 'SetHmiTagDynamization'")] string? tag = null,
+            [Description("tag: optional HMI tag to bind to the item's ProcessValue (IOField, SymbolicIOField, Bar, Gauge, Slider, ...). For other properties use 'SetHmiTagDynamization'")] string? tag = null,
             [Description("eventType: optional event for 'scriptCode', e.g. 'Tapped' (click), 'Down' (press), 'Up' (release). For more events or many items use 'SetHmiItemEventScript'")] string? eventType = null,
-            [Description("scriptCode: optional JavaScript body of the 'eventType' script, e.g. 'Tags(\"Btn_Sel\").Write(1);'")] string? scriptCode = null)
+            [Description("scriptCode: optional JavaScript body of the 'eventType' script, e.g. 'Tags(\"Btn_Sel\").Write(1);'")] string? scriptCode = null,
+            [Description("contentScreen: optional, for a ScreenWindow only: the screen it shows, as 'GetHmiScreens' lists it, e.g. '1001 Header'")] string? contentScreen = null)
         {
             return Guarded(nameof(CreateHmiScreenItem), () =>
             {
-                var item = Portal.CreateHmiScreenItem(softwarePath, screenName, kind, name, left, top, width, height, text, tag, eventType, scriptCode);
+                var item = Portal.CreateHmiScreenItem(softwarePath, screenName, kind, name, left, top, width, height, text, tag, eventType, scriptCode, contentScreen);
                 return HmiItemWritten(MissingTagWarning(softwarePath, tag) + $"{kind} '{name}' created on screen '{screenName}'.", item);
             });
         }

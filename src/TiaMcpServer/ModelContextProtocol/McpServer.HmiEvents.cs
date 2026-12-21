@@ -15,11 +15,14 @@ namespace TiaMcpServer.ModelContextProtocol
         // includeScripts.
 
         private const string HmiEventTypeDescription =
-            "eventType: the event, as TIA Portal names it: 'Tapped' (click), 'Down' (press), 'Up' (release), 'Activated', 'Deactivated', 'KeyDown', 'KeyUp', 'ContextTapped'; for a screen 'Loaded', 'Unloaded'. 'Click', 'Press' and 'Release' are accepted too";
+            "eventType: the event, as TIA Portal names it: 'Tapped' (click), 'Down' (press), 'Up' (release), 'Activated', 'Deactivated', 'KeyDown', 'KeyUp', 'ContextTapped'; for a screen 'Loaded', 'Unloaded'. 'Click', 'Press' and 'Release' are accepted too. With 'propertyName': 'Change' (the property's value changed) or 'QualityCodeChange'";
+
+        private const string HmiPropertyEventDescription =
+            "propertyName: optional property whose change runs the script (a property event, TIA Portal's 'Properties > Events' of a property), e.g. 'ProcessValue' of an IO field; 'eventType' is then 'Change' or 'QualityCodeChange'. Empty (default) = an item or screen event";
 
         [WriteTool]
         [McpServerTool(Name = "SetHmiItemEventScript", Title = "Set HMI item event script", Destructive = true, Idempotent = true, OpenWorld = false),
-         Description("Use to create or replace the JavaScript of one event (click, press, release, ...) on one or many WinCC Unified screen items or the screen itself. With 'itemValues' each item gets its own script from one template ('{item}' = item name, '{value}' = its value). All checked first; nothing changes when one is wrong. Previous scripts go to a .json backup. Property scripts: 'SetHmiScriptDynamization'")]
+         Description("Use to create or replace the JavaScript of one event (click, press, release, ...) on one or many WinCC Unified screen items or the screen itself, or with 'propertyName' of a property change event (e.g. an IO field's ProcessValue changed). With 'itemValues' each item gets its own script from one template ('{item}' = item name, '{value}' = its value). All checked first; nothing changes when one is wrong. Previous scripts go to a .json backup. Property scripts: 'SetHmiScriptDynamization'")]
         public static ResponseHmiEventScriptWrite SetHmiItemEventScript(
             [Description(HmiPathDescription)] string softwarePath,
             [Description("screenName: name of the screen")] string screenName,
@@ -30,7 +33,8 @@ namespace TiaMcpServer.ModelContextProtocol
             [Description("itemValues: optional JSON object of item name to value for '{value}' in 'scriptCode', e.g. '{\"Btn_OP1\":\"1\",\"Btn_OP2\":\"2\"}'. When given, '{item}' and '{value}' are replaced")] string itemValues = "",
             [Description("onScreen: true to set the event of the screen itself (e.g. 'Loaded'); items named as well get it too. Default false")] bool onScreen = false,
             [Description("globalDefinitionAreaScriptCode: optional code of the script's global definition area; empty keeps it")] string? globalDefinitionAreaScriptCode = null,
-            [Description("async: optional; true runs the script asynchronously. Empty keeps the current setting")] bool? async = null)
+            [Description("async: optional; true runs the script asynchronously. Empty keeps the current setting")] bool? async = null,
+            [Description(HmiPropertyEventDescription)] string propertyName = "")
         {
             return Guarded(nameof(SetHmiItemEventScript), () =>
             {
@@ -39,36 +43,41 @@ namespace TiaMcpServer.ModelContextProtocol
                     : ParsePropertyObject(itemValues).ToDictionary(p => p.Key, p => p.Value, StringComparer.Ordinal);
 
                 var result = Portal.SetHmiItemEventScript(softwarePath, screenName, SplitNames(itemNames), itemRegex, onScreen, eventType, scriptCode,
-                    string.IsNullOrEmpty(globalDefinitionAreaScriptCode) ? null : globalDefinitionAreaScriptCode, async, values, nameof(SetHmiItemEventScript));
+                    string.IsNullOrEmpty(globalDefinitionAreaScriptCode) ? null : globalDefinitionAreaScriptCode, async, values, nameof(SetHmiItemEventScript),
+                    propertyName);
 
                 var created = result.Changes.Count(c => c.Action == "Created");
                 var updated = result.Changes.Count(c => c.Action == "Updated");
 
                 return EventScriptsWritten(result, created + updated == 0,
-                    $"Event '{eventType}' on screen '{screenName}': {created} created, {updated} updated, {result.Changes.Count - created - updated} unchanged.");
+                    $"Event '{EventLabel(eventType, propertyName)}' on screen '{screenName}': {created} created, {updated} updated, {result.Changes.Count - created - updated} unchanged.");
             });
         }
 
         [WriteTool]
         [McpServerTool(Name = "DeleteHmiItemEventScript", Title = "Delete HMI item event script", Destructive = true, Idempotent = true, OpenWorld = false),
-         Description("Delete the script of one event on one or many WinCC Unified screen items, or on the screen itself. Items without that event are left as they are. Deleted scripts are saved as a .json backup and returned")]
+         Description("Delete the script of one event on one or many WinCC Unified screen items, or on the screen itself; with 'propertyName' a property change event. Items without that event are left as they are. Deleted scripts are saved as a .json backup and returned")]
         public static ResponseHmiEventScriptWrite DeleteHmiItemEventScript(
             [Description(HmiPathDescription)] string softwarePath,
             [Description("screenName: name of the screen")] string screenName,
             [Description(HmiEventTypeDescription)] string eventType,
             [Description("itemNames: item names separated by commas or line breaks. May be empty when 'itemRegex' is given or 'onScreen' is true")] string itemNames = "",
             [Description("itemRegex: optional regular expression over the item names")] string itemRegex = "",
-            [Description("onScreen: true to delete the event of the screen itself. Default false")] bool onScreen = false)
+            [Description("onScreen: true to delete the event of the screen itself. Default false")] bool onScreen = false,
+            [Description(HmiPropertyEventDescription)] string propertyName = "")
         {
             return Guarded(nameof(DeleteHmiItemEventScript), () =>
             {
                 var result = Portal.DeleteHmiItemEventScript(softwarePath, screenName, SplitNames(itemNames), itemRegex, onScreen, eventType,
-                    nameof(DeleteHmiItemEventScript));
+                    nameof(DeleteHmiItemEventScript), propertyName);
 
                 return EventScriptsWritten(result, result.Changes.Count == 0,
-                    $"Event '{eventType}' on screen '{screenName}': {result.Changes.Count} script(s) deleted.");
+                    $"Event '{EventLabel(eventType, propertyName)}' on screen '{screenName}': {result.Changes.Count} script(s) deleted.");
             });
         }
+
+        private static string EventLabel(string eventType, string propertyName) =>
+            string.IsNullOrWhiteSpace(propertyName) ? eventType : $"{propertyName.Trim()}.{eventType}";
 
         private static ResponseHmiEventScriptWrite EventScriptsWritten(Portal.HmiEventScriptResult result, bool nothingChanged, string message)
         {

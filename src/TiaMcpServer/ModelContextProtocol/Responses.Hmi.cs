@@ -65,6 +65,9 @@ namespace TiaMcpServer.ModelContextProtocol
         public string? Name { get; set; }
         public ResponseHmiScreenInfo? Old { get; set; }
         public ResponseHmiScreenInfo? New { get; set; }
+
+        /// <summary>Other screen properties changed through 'properties' (BackColor, ...); null when none were given.</summary>
+        public IEnumerable<TiaMcpServer.Siemens.Portal.HmiItemPropertyChange>? Properties { get; set; }
         public string? Backup { get; set; }
         public string? BackupWarning { get; set; }
     }

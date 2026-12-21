@@ -1,5 +1,8 @@
+using Siemens.Engineering;
+using Siemens.Engineering.HmiUnified.UI;
 using Siemens.Engineering.HmiUnified.UI.Base;
 using Siemens.Engineering.HmiUnified.UI.Dynamization.Script;
+using Siemens.Engineering.HmiUnified.UI.Events;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -20,6 +23,10 @@ namespace TiaMcpServer.Siemens
         // HmiButtonEventType, ...) with no common base, so they are reached by reflection, as in
         // DescribeHmiEvents: the enum is the parameter type of the composition's Find/Create. As in
         // the other HMI write tools, every item and event is resolved before the first write.
+        //
+        // With a 'propertyName' the event is a property event instead (UIBase.PropertyEventHandlers,
+        // PropertyEventType Change / QualityCodeChange): the script runs when that property, e.g. an
+        // IO field's ProcessValue, changes. Such events are reported as '<property>.<event>'.
 
         /// <summary>Common names for Unified events: Click is Tapped, Press is Down, Release is Up.</summary>
         private static readonly IReadOnlyDictionary<string, string> HmiEventAliases = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
@@ -30,6 +37,17 @@ namespace TiaMcpServer.Siemens
             ["Pressed"] = "Down",
             ["Release"] = "Up",
             ["Released"] = "Up"
+        };
+
+        /// <summary>Common names for property events: ValueChanged is Change.</summary>
+        private static readonly IReadOnlyDictionary<string, string> HmiPropertyEventAliases = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["Changed"] = "Change",
+            ["ValueChange"] = "Change",
+            ["ValueChanged"] = "Change",
+            ["OnChange"] = "Change",
+            ["QualityChange"] = "QualityCodeChange",
+            ["QualityCodeChanged"] = "QualityCodeChange"
         };
 
         public sealed class HmiEventScriptChange
@@ -53,8 +71,10 @@ namespace TiaMcpServer.Siemens
         private sealed class EventTarget
         {
             public string Name { get; set; } = string.Empty;
-            public object Handlers { get; set; } = null!;
-            public object EventType { get; set; } = null!;
+
+            /// <summary>Event name as reported: 'Tapped', or '<property>.Change' for a property event.</summary>
+            public string Label { get; set; } = string.Empty;
+            public Func<object> Create { get; set; } = null!;
             public object? Existing { get; set; }
             public string? ScriptCode { get; set; }
         }
@@ -63,7 +83,7 @@ namespace TiaMcpServer.Siemens
         /// <param name="itemValues">Per item text for '{value}' in the script; when given, '{item}' and '{value}' are replaced.</param>
         public HmiEventScriptResult SetHmiItemEventScript(string softwarePath, string screenName, IReadOnlyList<string> itemNames, string itemRegex,
             bool onScreen, string eventType, string scriptCode, string? globalDefinitionAreaScriptCode, bool? async,
-            IReadOnlyDictionary<string, string>? itemValues, string toolName)
+            IReadOnlyDictionary<string, string>? itemValues, string toolName, string? propertyName = null)
         {
             return Operation.Run(_logger, nameof(SetHmiItemEventScript), PortalErrorCode.InvalidParams,
                 () =>
@@ -75,7 +95,7 @@ namespace TiaMcpServer.Siemens
                     }
 
                     var problems = new List<string>();
-                    var targets = ResolveEventTargets(softwarePath, screenName, itemNames, itemRegex, onScreen, eventType, problems);
+                    var targets = ResolveEventTargets(softwarePath, screenName, itemNames, itemRegex, onScreen, eventType, propertyName, problems);
 
                     foreach (var target in targets)
                     {
@@ -120,9 +140,9 @@ namespace TiaMcpServer.Siemens
                     foreach (var target in targets)
                     {
                         var before = target.Existing != null ? ScriptOf(target.Existing) : null;
-                        var handler = target.Existing ?? Invoke(target.Handlers, "Create", target.EventType);
+                        var handler = target.Existing ?? target.Create();
                         var script = ScriptOf(handler)
-                            ?? throw new PortalException(PortalErrorCode.CreateFailed, $"{target.Name}: event {target.EventType} has no script object.");
+                            ?? throw new PortalException(PortalErrorCode.CreateFailed, $"{target.Name}: event {target.Label} has no script object.");
 
                         var unchanged = before != null &&
                             string.Equals(before.ScriptCode, target.ScriptCode, StringComparison.Ordinal) &&
@@ -139,7 +159,7 @@ namespace TiaMcpServer.Siemens
                         result.Changes.Add(new HmiEventScriptChange
                         {
                             Item = target.Name,
-                            EventType = target.EventType.ToString(),
+                            EventType = target.Label,
                             Action = unchanged ? "Unchanged" : target.Existing != null ? "Updated" : "Created",
                             ScriptCode = script.ScriptCode
                         });
@@ -151,13 +171,13 @@ namespace TiaMcpServer.Siemens
         }
 
         public HmiEventScriptResult DeleteHmiItemEventScript(string softwarePath, string screenName, IReadOnlyList<string> itemNames, string itemRegex,
-            bool onScreen, string eventType, string toolName)
+            bool onScreen, string eventType, string toolName, string? propertyName = null)
         {
             return Operation.Run(_logger, nameof(DeleteHmiItemEventScript), PortalErrorCode.DeleteFailed,
                 () =>
                 {
                     var problems = new List<string>();
-                    var targets = ResolveEventTargets(softwarePath, screenName, itemNames, itemRegex, onScreen, eventType, problems);
+                    var targets = ResolveEventTargets(softwarePath, screenName, itemNames, itemRegex, onScreen, eventType, propertyName, problems);
                     ThrowIfProblems(problems, "Nothing was deleted");
 
                     var existing = targets.Where(t => t.Existing != null).ToList();
@@ -172,7 +192,7 @@ namespace TiaMcpServer.Siemens
                         result.Changes.Add(new HmiEventScriptChange
                         {
                             Item = target.Name,
-                            EventType = target.EventType.ToString(),
+                            EventType = target.Label,
                             Action = "Deleted",
                             ScriptCode = code
                         });
@@ -194,14 +214,14 @@ namespace TiaMcpServer.Siemens
                 throw new PortalException(PortalErrorCode.InvalidParams, string.Join(" ", problems));
             }
 
-            var handler = target.Existing ?? Invoke(target.Handlers, "Create", target.EventType);
+            var handler = target.Existing ?? target.Create();
             var script = ScriptOf(handler)
-                ?? throw new PortalException(PortalErrorCode.CreateFailed, $"{ownerName}: event {target.EventType} has no script object.");
+                ?? throw new PortalException(PortalErrorCode.CreateFailed, $"{ownerName}: event {target.Label} has no script object.");
             script.ScriptCode = scriptCode;
         }
 
         private List<EventTarget> ResolveEventTargets(string softwarePath, string screenName, IReadOnlyList<string> itemNames, string itemRegex,
-            bool onScreen, string eventType, List<string> problems)
+            bool onScreen, string eventType, string? propertyName, List<string> problems)
         {
             if (string.IsNullOrWhiteSpace(eventType))
             {
@@ -226,7 +246,9 @@ namespace TiaMcpServer.Siemens
 
             foreach (var (name, owner) in owners)
             {
-                var target = ResolveEventTarget(owner, name, eventType, problems);
+                var target = string.IsNullOrWhiteSpace(propertyName)
+                    ? ResolveEventTarget(owner, name, eventType, problems)
+                    : ResolvePropertyEventTarget(owner, name, propertyName!.Trim(), eventType, problems);
                 if (target != null) targets.Add(target);
             }
 
@@ -260,9 +282,57 @@ namespace TiaMcpServer.Siemens
             return new EventTarget
             {
                 Name = ownerName,
-                Handlers = handlers,
-                EventType = value,
+                Label = value.ToString(),
+                Create = () => Invoke(handlers, "Create", value),
                 Existing = handlers.GetType().GetMethod("Find")?.Invoke(handlers, new[] { value })
+            };
+        }
+
+        /// <summary>A property event (Change / QualityCodeChange) of one property of a screen item or screen.</summary>
+        private static EventTarget? ResolvePropertyEventTarget(object owner, string ownerName, string propertyName, string eventType, List<string> problems)
+        {
+            if (owner is not UIBase ui)
+            {
+                problems.Add($"'{ownerName}' ({EventOwnerKind(owner)}) has no property events.");
+                return null;
+            }
+
+            var name = HmiPropertyEventAliases.TryGetValue(eventType.Trim(), out var alias) ? alias : eventType.Trim();
+
+            if (!Enum.TryParse<PropertyEventType>(name, true, out var type) || !Enum.IsDefined(typeof(PropertyEventType), type) ||
+                string.Equals(name, "None", StringComparison.OrdinalIgnoreCase) || int.TryParse(name, out _))
+            {
+                problems.Add($"'{eventType}' is not a property event. With 'propertyName' the event is 'Change' (the value changed) or 'QualityCodeChange'.");
+                return null;
+            }
+
+            // The property must exist on the owner; TIA Portal's own name casing is used.
+            string? property = null;
+
+            try
+            {
+                property = ((IEngineeringObject)ui).GetAttributeInfos()
+                    .FirstOrDefault(a => string.Equals(a.Name, propertyName, StringComparison.OrdinalIgnoreCase))?.Name;
+            }
+            catch (Exception)
+            {
+                property = null;
+            }
+
+            if (property == null)
+            {
+                problems.Add($"'{ownerName}' ({EventOwnerKind(owner)}) has no property '{propertyName}'. 'GetHmiScreenItemProperties' lists the names, e.g. 'ProcessValue' of an IO field.");
+                return null;
+            }
+
+            var handlers = ui.PropertyEventHandlers;
+
+            return new EventTarget
+            {
+                Name = ownerName,
+                Label = $"{property}.{type}",
+                Create = () => handlers.Create(property, type),
+                Existing = handlers.Find(property, type)
             };
         }
 
@@ -290,7 +360,7 @@ namespace TiaMcpServer.Siemens
                 return new
                 {
                     item = t.Name,
-                    eventType = t.EventType.ToString(),
+                    eventType = t.Label,
                     scriptCode = script?.ScriptCode,
                     globalDefinitionAreaScriptCode = script?.GlobalDefinitionAreaScriptCode,
                     async = script?.Async

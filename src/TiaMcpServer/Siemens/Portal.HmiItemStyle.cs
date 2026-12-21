@@ -516,7 +516,11 @@ namespace TiaMcpServer.Siemens
         }
 
         /// <summary>Walks 'Font.Size' down to its owner; null with the reason when a step does not exist or is not writable.</summary>
-        private static ItemPropertyWrite? ResolveItemProperty(HmiScreenItemBase item, string path, out string? problem)
+        private static ItemPropertyWrite? ResolveItemProperty(HmiScreenItemBase item, string path, out string? problem) =>
+            ResolveObjectProperty(item, item.Name, KindOf(item), path, out problem);
+
+        /// <summary>As ResolveItemProperty, for any UI object (a screen item, or a screen itself for UpdateHmiScreen).</summary>
+        private static ItemPropertyWrite? ResolveObjectProperty(IEngineeringObject root, string rootName, string rootKind, string path, out string? problem)
         {
             problem = null;
             var parts = path.Split('.').Select(p => p.Trim()).ToArray();
@@ -527,7 +531,7 @@ namespace TiaMcpServer.Siemens
                 return null;
             }
 
-            IEngineeringObject owner = item;
+            IEngineeringObject owner = root;
 
             for (var i = 0; i < parts.Length - 1; i++)
             {
@@ -543,7 +547,7 @@ namespace TiaMcpServer.Siemens
 
                     if (elements == null || index >= elements.Count)
                     {
-                        problem = $"{item.Name}: '{string.Join(".", parts.Take(i + 1))}' does not exist" +
+                        problem = $"{rootName}: '{string.Join(".", parts.Take(i + 1))}' does not exist" +
                                   (elements == null ? "." : $" (the list has {elements.Count} element(s), counted from 0).") +
                                   " 'GetHmiScreenItemProperties' with a regexName matching the list shows the elements.";
                         return null;
@@ -564,7 +568,7 @@ namespace TiaMcpServer.Siemens
 
                 if (next is not IEngineeringObject part || next is IEnumerable)
                 {
-                    problem = $"{item.Name}: '{string.Join(".", parts.Take(i + 1))}' is not a part object of a {KindOf(item)}. 'GetHmiScreenItemProperties' lists the names.";
+                    problem = $"{rootName}: '{string.Join(".", parts.Take(i + 1))}' is not a part object of a {rootKind}. 'GetHmiScreenItemProperties' lists the names.";
                     return null;
                 }
 
@@ -585,7 +589,7 @@ namespace TiaMcpServer.Siemens
 
             if (info == null)
             {
-                problem = $"{item.Name}: a {KindOf(item)} has no property '{path}'. 'GetHmiScreenItemProperties' lists the names.";
+                problem = $"{rootName}: a {rootKind} has no property '{path}'. 'GetHmiScreenItemProperties' lists the names.";
                 return null;
             }
 
@@ -597,7 +601,7 @@ namespace TiaMcpServer.Siemens
             }
             catch (Exception ex)
             {
-                problem = $"{item.Name}.{path}: not readable ({Operation.DescribeChain(ex)}).";
+                problem = $"{rootName}.{path}: not readable ({Operation.DescribeChain(ex)}).";
                 return null;
             }
 
@@ -607,16 +611,16 @@ namespace TiaMcpServer.Siemens
             }
             else if (info.AccessMode != EngineeringAttributeAccessMode.ReadWrite)
             {
-                problem = $"{item.Name}.{path} is read-only.";
+                problem = $"{rootName}.{path} is read-only.";
                 return null;
             }
             else if (before == null || !IsPlainValue(before))
             {
-                problem = $"{item.Name}.{path} holds {(before == null ? "no value" : before.GetType().Name)}, which this tool cannot set.";
+                problem = $"{rootName}.{path} holds {(before == null ? "no value" : before.GetType().Name)}, which this tool cannot set.";
                 return null;
             }
 
-            return new ItemPropertyWrite { Item = item.Name, Path = string.Join(".", parts), Owner = owner, Attribute = info.Name, Before = before };
+            return new ItemPropertyWrite { Item = rootName, Path = string.Join(".", parts), Owner = owner, Attribute = info.Name, Before = before };
         }
 
         /// <summary>Accepts 'R, G, B' and 'A, R, G, B' for colors as well (the classic WinCC notation).</summary>
