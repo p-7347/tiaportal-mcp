@@ -24,6 +24,7 @@
 
 ### Fixed
 
+- `TraceSignal` conditions no longer list a coil in the middle of a rung (`SCoil(x)`), a box reached through its ENO (`Move`) or an edge box as `PBox(...)`: power passes through them, so only what feeds them is shown; edge boxes read `P_edge(mem x)`.
 - Attribute lists (`GetBlocks` detail full, `GetDeviceInfo`, `GetDeviceItemInfo`, `GetSubnets`, tag, type and source infos) no longer fail as a whole when one attribute cannot be read: a write-only attribute or one Openness refuses for that object is listed with `Error` (the reason) and no value, and the other attributes are still returned.
 - `OpenTiaProject` and `GetDevices` explain an empty result (no PLC software / no devices): TIA Portal attaches without error to a project that uses a product Openness lacks (e.g. a V21 build without the project's WinCC Unified or Safety package) and then returns empty lists. Opening such a project (`MissingProductsException`) now says which product is missing instead of 'unexpected error'.
 - `Connect` and `OpenTiaProject` say plainly when TIA Portal refused Openness access (`EngineeringSecurityException`, e.g. its access prompt answered 'No'): answer the prompt with Yes / Yes to all, or check the 'Siemens TIA Openness' group. Before, this came back as an unexpected error or 'run Doctor'.
