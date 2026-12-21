@@ -2231,6 +2231,22 @@ Use the CreateHmiScreen tool with these parameters:
 - name: {name}{OptionalParameter("width", width)}{OptionalParameter("height", height)}{OptionalParameter("screenNumber", screenNumber)}";
         }
 
+        [McpServerPrompt(Name = "UpdateHmiScreen"), Description("Change the size or screen number of a WinCC Unified screen")]
+        public static string UpdateHmiScreen(string softwarePath, string screenName, string width = "", string height = "", string screenNumber = "")
+        {
+            return $@"Change the size or screen number of an existing WinCC Unified screen.
+
+Common parameter values:
+- softwarePath: path of the WinCC Unified HMI software, e.g. 'HMI_1/HMI_RT_1'
+- screenName: name of the screen, e.g. '1000 Manual Main'
+- width, height: optional new size in pixels; empty keeps the current value
+- screenNumber: optional new screen number
+
+Use the UpdateHmiScreen tool with these parameters:
+- softwarePath: {softwarePath}
+- screenName: {screenName}{OptionalParameter("width", width)}{OptionalParameter("height", height)}{OptionalParameter("screenNumber", screenNumber)}";
+        }
+
         [McpServerPrompt(Name = "DeleteHmiScreen"), Description("Delete a WinCC Unified screen")]
         public static string DeleteHmiScreen(string softwarePath, string screenName)
         {

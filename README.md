@@ -143,7 +143,7 @@ a change summary.
 
 ## Tools
 
-197 tools total. Read-only/ungated tools (106) are always available; `--tools` can list fewer.
+198 tools total. Read-only/ungated tools (106) are always available; `--tools` can list fewer.
 
 | Area                          | Tools                                                                                                                                                                                                  |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -188,7 +188,7 @@ don't, and why).
 | Type documents (V21+)      | `ImportTypeFromDocuments`, `ImportTypesFromDocuments`                                                                                                                                           |
 | Devices and network        | `CreateDevice`, `CreateDeviceWithItem`, `DeleteDevice`, `CreateDeviceGroup`, `DeleteDeviceGroup`, `SetIpAddress`, `ConnectToSubnet`, `DisconnectFromSubnet`                                      |
 | CAx (AutomationML)         | `ImportCax`                                                                                                                                                                                     |
-| HMI, WinCC Unified (write) | `CreateHmiScreen`, `DeleteHmiScreen`, `CreateHmiScreenItem`, `UpdateHmiScreenItem`, `SetHmiScreenItemProperties`, `CopyHmiItemStyle`, `SetHmiItemEventScript`, `DeleteHmiItemEventScript`, `DeleteHmiScreenItem`, `SetHmiTagDynamization`, `SetHmiScriptDynamization`, `SetHmiFlashingDynamization`, `DeleteHmiDynamization`, `CreateHmiFaceplate`, `SetHmiFaceplateInterface`, `CopyHmiScreen`, `CopyHmiScreens`, `SetHmiItemZOrder`, `CreateHmiTag`, `CreateHmiTags`, `UpdateHmiTags`, `DeleteHmiTags`, `SetHmiAlarms`, `DeleteHmiAlarms`, `SetHmiTextLists`, `ImportHmiScriptModules` |
+| HMI, WinCC Unified (write) | `CreateHmiScreen`, `UpdateHmiScreen`, `DeleteHmiScreen`, `CreateHmiScreenItem`, `UpdateHmiScreenItem`, `SetHmiScreenItemProperties`, `CopyHmiItemStyle`, `SetHmiItemEventScript`, `DeleteHmiItemEventScript`, `DeleteHmiScreenItem`, `SetHmiTagDynamization`, `SetHmiScriptDynamization`, `SetHmiFlashingDynamization`, `DeleteHmiDynamization`, `CreateHmiFaceplate`, `SetHmiFaceplateInterface`, `CopyHmiScreen`, `CopyHmiScreens`, `SetHmiItemZOrder`, `CreateHmiTag`, `CreateHmiTags`, `UpdateHmiTags`, `DeleteHmiTags`, `SetHmiAlarms`, `DeleteHmiAlarms`, `SetHmiTextLists`, `ImportHmiScriptModules` |
 
 `GetSoftwareTree` accepts a `sections` argument - any comma separated subset of
 `blocks,types,tags,watch,sources`, default `all` - to keep the output small on a large PLC.

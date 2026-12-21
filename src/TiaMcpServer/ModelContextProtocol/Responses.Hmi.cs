@@ -60,6 +60,15 @@ namespace TiaMcpServer.ModelContextProtocol
         public uint? Height { get; set; }
     }
 
+    public class ResponseHmiScreenUpdate : ResponseMessage
+    {
+        public string? Name { get; set; }
+        public ResponseHmiScreenInfo? Old { get; set; }
+        public ResponseHmiScreenInfo? New { get; set; }
+        public string? Backup { get; set; }
+        public string? BackupWarning { get; set; }
+    }
+
     public class ResponseHmiScreens : ResponseMessage
     {
         public IEnumerable<ResponseHmiScreenInfo>? Items { get; set; }

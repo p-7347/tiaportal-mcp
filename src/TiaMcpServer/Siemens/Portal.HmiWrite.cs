@@ -272,6 +272,66 @@ namespace TiaMcpServer.Siemens
                 ("softwarePath", softwarePath), ("name", name));
         }
 
+        public sealed class HmiScreenUpdate
+        {
+            public uint OldWidth { get; set; }
+            public uint OldHeight { get; set; }
+            public ushort OldScreenNumber { get; set; }
+            public HmiScreen Screen { get; set; } = null!;
+            public BackupResult Backup { get; set; } = new BackupResult();
+        }
+
+        /// <summary>
+        /// Changes the size and/or screen number of an existing screen. Every argument left null keeps
+        /// the current value. The old values are written to a .json backup first.
+        /// </summary>
+        public HmiScreenUpdate UpdateHmiScreen(string softwarePath, string screenName, uint? width, uint? height, ushort? screenNumber, string toolName)
+        {
+            return Operation.Run(_logger, nameof(UpdateHmiScreen), PortalErrorCode.RenameFailed,
+                () =>
+                {
+                    if (!width.HasValue && !height.HasValue && !screenNumber.HasValue)
+                    {
+                        throw new PortalException(PortalErrorCode.InvalidParams,
+                            "Nothing to change: give 'width', 'height' and/or 'screenNumber'.");
+                    }
+
+                    if (width == 0 || height == 0)
+                    {
+                        throw new PortalException(PortalErrorCode.InvalidParams, "'width' and 'height' must be greater than 0.");
+                    }
+
+                    var screen = RequireHmiScreen(RequireHmiSoftware(softwarePath), screenName);
+
+                    var result = new HmiScreenUpdate
+                    {
+                        OldWidth = screen.Width,
+                        OldHeight = screen.Height,
+                        OldScreenNumber = screen.ScreenNumber,
+                        Screen = screen
+                    };
+
+                    var json = System.Text.Json.JsonSerializer.Serialize(new
+                    {
+                        softwarePath,
+                        screen = screen.Name,
+                        width = result.OldWidth,
+                        height = result.OldHeight,
+                        screenNumber = result.OldScreenNumber
+                    }, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+
+                    result.Backup = WriteBackup(toolName, $"{softwarePath}/{screen.Name}", true,
+                        file => System.IO.File.WriteAllText(file.FullName, json), "json");
+
+                    if (width.HasValue) screen.Width = width.Value;
+                    if (height.HasValue) screen.Height = height.Value;
+                    if (screenNumber.HasValue) screen.ScreenNumber = screenNumber.Value;
+
+                    return result;
+                },
+                ("softwarePath", softwarePath), ("screenName", screenName));
+        }
+
         public bool DeleteHmiScreen(string softwarePath, string screenName)
         {
             return Operation.Run(_logger, nameof(DeleteHmiScreen), PortalErrorCode.DeleteFailed,
