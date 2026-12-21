@@ -4,7 +4,7 @@
 
 ### Changed (smaller replies, approved 2026-12-16)
 
-- `GetBlocks`, `GetBlockInterface`, `GetTags` and `GetHmiTags` reply in a compact form by default and return at most 300 items per call with `totalCount` and a note on the next `offset`. Compact leaves out fields that repeat another field or hold their usual value (e.g. a DB member's `ExternalAccessible` True, `Snapshot`/`DefaultValue` equal to `StartValue`, a block's `name` already at the end of its `path`, an HMI tag's `accessMode` SymbolicAccess). New optional argument `detail`: `full` gives every field as before; `limit` 0 returns everything as before. Measured on a 574-block PLC: `GetTags` 955k characters (refused by the client) -> 300 tags per page at about 110 characters each; `GetBlockInterface` of a 308-member DB 93k -> 37k; `GetBlocks` 219k -> about 45k per 300-block page.
+- `GetBlocks`, `GetBlockInterface`, `GetTags` and `GetHmiTags` reply in a compact form by default and return at most 300 items per call with `totalCount` and a note on the next `offset`. Compact leaves out fields that repeat another field or hold their usual value (e.g. a DB member's `ExternalAccessible` True, `Snapshot`/`DefaultValue` equal to `StartValue`, a block's `name` already at the end of its `path`, an HMI tag's `accessMode` SymbolicAccess). New optional argument `detail`: `full` gives every field as before; `limit` 0 returns everything as before. Measured on a large PLC: `GetTags` 955k characters (refused by the client) -> 300 tags per page at about 110 characters each; `GetBlockInterface` of a 308-member DB 93k -> 37k; `GetBlocks` 219k -> about 45k per 300-block page.
 
 ### Added
 
@@ -15,7 +15,7 @@
 - `TraceSignal` (read-only, new tool): who writes a global operand and under which condition. Finds every LAD/FBD/SCL network that writes it, follows it through FB Output/InOut parameters into the called FB (FB locals replaced by the caller's actuals), prints each writer's rung as `IF a` / `& b` lines (common OR-branch prefixes factored, long repeated prefixes as `@1`), the direct readers, and with `includeOrder` the static scan order (`OB1#123`) flagging a reader that runs before the writer (one scan late) and the last writer that wins. Each FB/FC/OB is exported once as SimaticML into `%TEMP%\TiaMcpServerCache\trace` and kept until its ModifiedDate changes; the first call on a PLC stops after about 40 s with `nextStartAt`. Arguments `softwarePath`, `target`, `maxDepth`, `includeOrder`, `startAt`.
 - `GetHmiObject` (read-only, new tool): any object of a WinCC Unified HMI software by path, for what has no tool of its own (`Connections`, `RuntimeSettings`, `ScreenGroups`, `AlarmLogs`, `DataLogs`, `AuditTrails`, `SystemTags`, ...). Empty path = summary (each list with its count, part objects). `depth` 0-3, attribute `regexName`, `maxItems`, `includeMeta` (access mode, value type, creatable types). Password-like attributes are masked; 40 s budget.
 - `GetBlocks` and `GetHmiTags` take the optional `format` `csv` too (same as `GetBlockInterface` and `GetTags`); `GetBlocks` with `includeAttributes` puts each attribute in its own column.
-- `GetBlockInterface` and `GetTags` take an optional `format`: `json` (default, reply unchanged) or `csv`, which returns the same rows as one CSV text in `csv` (header first, columns empty in every row left out). Field names are no longer repeated per row: 60 members of the Mahindra `SM_HMIData` DB measured about 54% smaller than compact JSON.
+- `GetBlockInterface` and `GetTags` take an optional `format`: `json` (default, reply unchanged) or `csv`, which returns the same rows as one CSV text in `csv` (header first, columns empty in every row left out). Field names are no longer repeated per row: 60 members of a test HMI data DB measured about 54% smaller than compact JSON.
 - `TracePlcTagValuesDirect` (read-only, new tool, BACKLOG A5): reads up to 32 tags from the `ConnectPlcDirect` CPU every `intervalMs` (50-10000) for `durationMs` (up to 40 s, inside the client's tool timeout) and returns only the changes: first values, one line per change `+1234 Tag 0->1` (ms after the first sample, at most `maxEvents`), and the last value of each tag that changed. Tag names are resolved once; sample times are fixed (start + n x interval) and missed times are skipped, not caught up in a burst. `stopTag`/`stopValue` end the trace early when the tag changes to that value; `exportCsv` writes every sample to `%TEMP%\tiaportal-mcp-exports\trace`. The reply gives the real average and largest gap between samples, since a pulse shorter than that can be missed.
 - `GetIoMap` (read-only, new tool, BACKLOG A7): one line per I/O channel of the PLC's modules, central and on its IO systems (`address | tags | station/module sN | note`), from the addresses registered with the CPU (`AddressController.RegisteredAddresses`), the module channels (`ChannelAddress`/`ChannelWidth`) and the %I/%Q tags of the tag tables. Shows free channels, tags that only overlap a channel (`Name@%IW10`), tags on module addresses without a channel, and tags whose address no module has (`no module`). Filters `io`, `addressFrom`/`addressTo`, `moduleRegex`, `tagRegex`, `show` (`used`/`free`/`orphan`), 300 lines per page, `exportCsv`. The map is kept 10 min for further filters and pages (`refresh` rebuilds).
 - `SetHmiTextLists` writes range entries (`from`/`to`) and `GetHmiTextLists` reads them (`FromValue`/`ToValue`): TIA marks them `Type: Range` in the export, which the first version did not write, so the import dropped them.
@@ -43,7 +43,7 @@
 
 ### Removed
 
-- `WhereUsed`: it called the same Openness cross reference service as `GetCrossReferences` and only flattened the result, so it was never faster; on a big DB it walked every member and stopped at its 40 s budget with an incomplete list (`MES_PLC01_FromMES`: about 52 s, 63 uses, cut off). Use `GetCrossReferences` (`maxDepth` 2 for DB members) or, for the uses of a big DB's members, `FindInCode` with a `nameFilter` (same DB: about 13-23 s, every line with its network text).
+- `WhereUsed`: it called the same Openness cross reference service as `GetCrossReferences` and only flattened the result, so it was never faster; on a big DB it walked every member and stopped at its 40 s budget with an incomplete list (a large interface DB: about 52 s, 63 uses, cut off). Use `GetCrossReferences` (`maxDepth` 2 for DB members) or, for the uses of a big DB's members, `FindInCode` with a `nameFilter` (same DB: about 13-23 s, every line with its network text).
 
 Four tools that another tool already does in full (fewer tools to choose from, about 1.3 KB less tool description):
 
@@ -58,7 +58,7 @@ Four tools that another tool already does in full (fewer tools to choose from, a
 
 - `CopyHmiScreen`, `CopyHmiScreens` and `SetHmiItemZOrder` copy the element values of lists of part objects: an alarm control's toolbar `Elements` (Visible, Enabled, Width, ...) and the `Columns` of an alarm or alarm statistics view. Openness has no create/delete for these elements, so a new item already has the same set; each element is found by name (columns) or position (toolbar elements). Each list is written in a transaction of its own: a value TIA Portal refuses loses only that list, reported under `warnings`. `CompareHmiScreens` compares these element values too.
 - `Connect` / `OpenTiaProject` no longer hang while TIA Portal is busy: after a few seconds without an answer they look at TIA Portal's windows and, when a dialog blocks the main window or the window does not respond (compile, download, the Openness access prompt), say so with the dialog titles; at the latest after about 25 s they answer. The attach keeps waiting in the background and the next `Connect` returns at once when TIA Portal is free.
-- `GetCrossReferences` `callers` (1-5): for a block, who calls it up that many levels, one compact line per chain (`FB920 SM_PitchHome_Inch <- FB118 G2U1_SM118 (Multiinstance, NW6) <- OB1 Main`) in `callTree` instead of the full result; 40 s budget, at most 100 chains (or `maxReferences`).
+- `GetCrossReferences` `callers` (1-5): for a block, who calls it up that many levels, one compact line per chain (`FB20 FB_AxisHome <- FB10 Station1_Axis1 (Multiinstance, NW6) <- OB1 Main`) in `callTree` instead of the full result; 40 s budget, at most 100 chains (or `maxReferences`).
 - `SetHmiTagDynamization` `mappingMode`: `add` adds single mapping rows (a row with the same from/to is changed) and `remove` deletes rows by from/to, the other rows stay; `replace` (default) writes the whole table as before.
 - `EditBlockNetwork` and `CopyNetwork` take `compile`: the block is compiled right after the edit and the result comes back in `compile`, so the next edit does not find it inconsistent.
 - `GetProjectTree` takes `kind` (`software` or `devices`), `regexName` and `depth`, for projects whose whole tree is too long for the client.
@@ -78,7 +78,7 @@ Four tools that another tool already does in full (fewer tools to choose from, a
 - HMI screen texts (`CreateHmiScreenItem`, `UpdateHmiScreenItem`): a line break in plain text is stored as `<br />`, and formatted text that TIA Portal Openness refuses (`<b>`, `<span style=...>`, a second `<p>`) is answered with what is possible instead of "invalid format". The tool description no longer promises formatted text.
 - SCL networks read as text (`GetNetworkSource`, `GetBlockSource` format `text`, `FindInCode`) no longer lose instruction calls: `LIMIT(...)`, `CONCAT(...)`, type conversions and instance calls such as `#timer(IN := ..., PT := ...)` were dropped together with their arguments, so `#x := LIMIT(MN := 0, IN := #a, MX := 9);` read as `#x := ;`. User constants and absolute addresses in SCL are written out instead of `<GlobalConstant>`.
 - LAD/FBD text: a negated input pin of an FBD box (`NOT`) is shown, and an absolute DB address keeps its DB number (`%DB13100.DBX2.0`).
-- `EditBlockNetwork` with `sclFile`: an access to a data block member whose name has `/` or another special character (`"G3U2HW".Cyl."Tab Flattening Down/Up".Comp.Return`) no longer fails in the scratch FB. TIA Portal's SCL source import cannot read such a name; the access now goes through the scratch FB as a placeholder of the same data type and is put back into the network's XML.
+- `EditBlockNetwork` with `sclFile`: an access to a data block member whose name has `/` or another special character (`"Station2HW".Cyl."Clamp Down/Up".Comp.Return`) no longer fails in the scratch FB. TIA Portal's SCL source import cannot read such a name; the access now goes through the scratch FB as a placeholder of the same data type and is put back into the network's XML.
 - `GetNetworkInterfaceInfo` (and the network write tools) find `PLC_1` and `station/PLC_1/PROFINET interface_1`: a bare CPU name is looked up in every device, and a path may skip the rack that the project tree does not show.
 - A text argument sent as a JSON value (`mapping` as an array instead of a string, a label text as the number 1) is passed on as text instead of failing with "An error occurred invoking '...'" and no reason (`SetHmiTagDynamization`, `CreateHmiScreenItem`). Any other failure outside a tool's own error handling now carries its message too.
 - `GetHmiScreenItemProperties`: `Font.Weight` lists only the values TIA Portal accepts (`Normal`, `Bold`, `None`).
@@ -89,7 +89,7 @@ Four tools that another tool already does in full (fewer tools to choose from, a
 - `CopyHmiScreen`/`CopyHmiScreens`: copied screens crashed the TIA Portal V20 editor whenever they were opened, because the screen and its items were created in one transaction. The screen is now created first and each item in its own transaction; a half-made screen is deleted on failure. Copies made with older builds have to be deleted and copied again.
 - TIA Portal instances that were closed stay attached no longer: they are dropped, so calls without `portalId` stop failing with "N instances attached".
 - The server no longer dies at start (FileNotFoundException Siemens.Engineering) when a `Portal` field type names a Siemens type before the Openness resolver is installed.
-- Block names with `[ ]` (e.g. `5_G2U1_Home[0]`) are found without escaping, also as a bare name without its group path when the name is unique. SCL text quotes such names (`#"Home[0]"`).
+- Block names with `[ ]` (e.g. `5_Station1_Home[0]`) are found without escaping, also as a bare name without its group path when the name is unique. SCL text quotes such names (`#"Home[0]"`).
 
 ### Added
 
@@ -171,7 +171,7 @@ Four tools that another tool already does in full (fewer tools to choose from, a
 
 - `CompileCodeBlock`: compile one code block (OB, FC, FB or DB) instead of the whole PLC, for example right after importing it. Same report as `CompileSoftware` (every compiler message, `meta.success` false on errors). Idea taken from upstream's tool of the same name; `CompileSoftware` keeps its name.
 
-- `SearchExports`: search an export folder offline for a tag, block, member or comment. In SimaticML a symbolic access split over `<Component>` elements is matched as one path (`"G2U1Assy".PLC_Ins.Pitch`), and each match names its network.
+- `SearchExports`: search an export folder offline for a tag, block, member or comment. In SimaticML a symbolic access split over `<Component>` elements is matched as one path (`"Station1Assy".Inputs.Position`), and each match names its network.
 
 - `CompareHmiScreens`: compare two WinCC Unified screens item by item (items on one side only, differing properties, texts, dynamizations, event scripts, faceplate interface values), with optional `replace` applied to the first screen so a numbered copy can be checked against its pattern.
 
@@ -217,7 +217,7 @@ Four tools that another tool already does in full (fewer tools to choose from, a
   to an HMI tag. `GetHmiScreenItems` now also returns `faceplateType` and `faceplateInterface` for
   faceplate containers, and position/size for window-type items (faceplate containers, screen windows),
   which were empty before (added fields only).
-  Live-tested on CPU01 (`V0.0.7\Servo_Faceplate_2`): tag-typed interface properties refuse a tag
+  Live-tested on a test project (`V0.0.1\Axis_Faceplate`): tag-typed interface properties refuse a tag
   dynamization and hold the tag name as their value, so `tag` falls back to that; text interface values
   are returned as their `<body>` part instead of the whole ProjectText XML.
 
@@ -235,7 +235,7 @@ Four tools that another tool already does in full (fewer tools to choose from, a
 
 ### Fixed
 
-- __PreviewImport with '/' in a block name__: a block named like `GTS_EQ_I/FLower` was reported as
+- __PreviewImport with '/' in a block name__: a block named like `Valve_Up/Down` was reported as
   `overwrite-elsewhere` although it is in the target group, because its group was taken as the text
   before the last '/'. The group is now the resolved path minus the known name.
 
@@ -247,12 +247,12 @@ Four tools that another tool already does in full (fewer tools to choose from, a
   a static `value` is converted to the current value's type and written once.
 
 - __Exports of objects whose names are not valid file names__: TIA Portal allows names such as
-  `T_Data->HMI` or `GTS_EQ_I/FLower`; every export, `GetBlockSource`/`GetTypeSource`, `FindInCode` and
+  `Data->HMI` or `Valve_Up/Down`; every export, `GetBlockSource`/`GetTypeSource`, `FindInCode` and
   `ExportXmlBlocks` with a broad regex failed with "Illegal characters in path" on them (REQUESTS.md
   P12-3). File and folder names now replace such characters with `_`; lookups keep the real name.
 - __ExportXmlBlocks/ExportXmlTypes reply size__ (P12-3): new `includeAttributes` (default true, unchanged)
-  to leave out the per-object attribute lists that made a 226-block reply exceed the token limit. The
-  `regexName` description now says the pattern matches anywhere in the name ('G3U' also matches G3U10).
+  to leave out the per-object attribute lists that made a large reply exceed the token limit. The
+  `regexName` description now says the pattern matches anywhere in the name ('St1' also matches St10).
 
 - __GetCrossReferences no longer outlives the tool timeout__: the walk stops after about 40 s (or at the
   new optional `maxReferences`) and returns what it has with `truncated: true` and a new `stoppedReason`.
@@ -263,7 +263,7 @@ Four tools that another tool already does in full (fewer tools to choose from, a
 - __HMI screen item text__: `CreateHmiScreenItem`/`UpdateHmiScreenItem` with `text` failed for every
   Button, Label and Text, because WinCC Unified stores screen texts as rich text
   (`<body><p>USE</p></body>`) and rejects a plain string. Plain text is now wrapped; text that already
-  starts with `<body` is written as given. Found in the first live test on the CPU01 project.
+  starts with `<body` is written as given. Found in the first live test on a real project.
 - __Errors no longer end at "<Tool> failed"__: an unexpected Openness exception inside any operation
   now carries its exception chain in the message (`BindHmiTag failed: EngineeringTargetInvocationException: ...`).
   `BindHmiTag` also says which property/tag it could not bind and what to check.
@@ -292,8 +292,8 @@ Four tools that another tool already does in full (fewer tools to choose from, a
   missing file, software path or group separately.
 - __Block and type names with `[ ]` resolve without escaping__: `GetBlock`/`GetType` (and with them
   `GetBlockSource`, `GetTypeSource`, exports and `FindInCode`) treated any name containing a regex
-  character as a regex, so `5_G2U1_Home[0]` looked for `5_G2U1_Home0` and was "not found" unless written
-  `5_G2U1_Home\[0\]`. An exact name is now tried first (`Blocks.Find` / `Types.Find`, one Openness call),
+  character as a regex, so `5_Station1_Home[0]` looked for `5_Station1_Home0` and was "not found" unless written
+  `5_Station1_Home\[0\]`. An exact name is now tried first (`Blocks.Find` / `Types.Find`, one Openness call),
   the regex reading only after that.
 - __`FindInCode` reports inconsistent objects__: blocks and types that are not compiled were dropped
   silently, so a search over a just-edited block returned "0 objects searched". They are now listed in
@@ -310,7 +310,7 @@ Four tools that another tool already does in full (fewer tools to choose from, a
   list and the group tree again. It now reads the objects `GetBlocks`/`GetTypes` returned directly.
   `GetState` progress also covers the listing phase, which was invisible before.
 - __`GetBlocks` / `GetTypes` can skip the attribute list__: reading all ~30 Openness attributes per
-  object is most of their run time (measured on the Mahindra CPU01 project: 70 blocks in ~14 s with
+  object is most of their run time (measured on a real project: 70 blocks in ~14 s with
   attributes, the name walk of the whole PLC in ~9 s). The new `includeAttributes` argument defaults to
   `true`, so existing calls get the same response; pass `false` on a large PLC to list names and paths only.
 

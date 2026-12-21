@@ -6,7 +6,7 @@ using System.Text;
 
 namespace TiaMcpServer.Siemens.SignalTrace
 {
-    /// <summary>A variable reference: scope + member path, e.g. "G3U5Vision"."2D".CMD.Status.VIS_Ready or #CMD.Status.VIS_Ready.</summary>
+    /// <summary>A variable reference: scope + member path, e.g. "Camera1Data"."2D".CMD.Status.Ready or #CMD.Status.Ready.</summary>
     public sealed class Operand
     {
         public string Scope = "";               // GlobalVariable, LocalVariable, LiteralConstant, TypedConstant, Address, ...

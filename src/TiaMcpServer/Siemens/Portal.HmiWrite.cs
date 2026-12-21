@@ -640,7 +640,7 @@ namespace TiaMcpServer.Siemens
 
         /// <summary>
         /// Places a faceplate on a screen. 'faceplateType' is the faceplate type as TIA Portal names
-        /// it in the container's "Contained type", e.g. 'V0.0.7\\Servo_Faceplate_2' - read an existing one with
+        /// it in the container's "Contained type", e.g. 'V0.0.1\\Axis_Faceplate' - read an existing one with
         /// 'GetHmiScreenItems'. The type must already be in the project library.
         /// </summary>
         public HmiScreenItemBase CreateHmiFaceplate(
@@ -661,7 +661,7 @@ namespace TiaMcpServer.Siemens
                     if (string.IsNullOrWhiteSpace(faceplateType))
                     {
                         throw new PortalException(PortalErrorCode.InvalidParams,
-                            "'faceplateType' is required, e.g. 'V0.0.7\\Servo_Faceplate_2'. 'GetHmiScreenItems' shows the type of faceplates already placed.");
+                            "'faceplateType' is required, e.g. 'V0.0.1\\Axis_Faceplate'. 'GetHmiScreenItems' shows the type of faceplates already placed.");
                     }
 
                     var screen = RequireHmiScreen(RequireHmiSoftware(softwarePath), screenName);
@@ -737,7 +737,7 @@ namespace TiaMcpServer.Siemens
         /// <summary>
         /// Faceplate interface properties take an HMI tag as their value: TIA Portal refuses a tag
         /// dynamization on them ("Dynamization type not supported"), and existing faceplates in the
-        /// CPU01 project hold the tag name as the value. The value is set directly - trying the
+        /// test project hold the tag name as the value. The value is set directly - trying the
         /// dynamization first is not an option, because any exception inside the tool's transaction
         /// makes TIA Portal refuse the commit (live, 2026-10-13).
         /// </summary>
@@ -822,7 +822,7 @@ namespace TiaMcpServer.Siemens
 
         /// <summary>
         /// Creates an HMI tag in a tag table. With 'connection' and 'plcTag' it is linked to a PLC
-        /// tag (e.g. connection 'HMI_Connection_1', plcTag '"MainAssy".Mode.Dry_Run'); without them
+        /// tag (e.g. connection 'HMI_Connection_1', plcTag '"MachineDb".Mode.Dry_Run'); without them
         /// it is an internal tag of 'dataType'.
         /// </summary>
         public HmiTag CreateHmiTag(
@@ -1206,7 +1206,7 @@ namespace TiaMcpServer.Siemens
 
         public List<HmiDynamizationDescription> Dynamizations { get; set; } = new List<HmiDynamizationDescription>();
 
-        /// <summary>Faceplate containers only: the contained faceplate type, e.g. 'V0.0.7\\Servo_Faceplate_2'.</summary>
+        /// <summary>Faceplate containers only: the contained faceplate type, e.g. 'V0.0.1\\Axis_Faceplate'.</summary>
         public string? FaceplateType { get; set; }
 
         /// <summary>Faceplate containers only: the interface properties with their static value or bound tag.</summary>

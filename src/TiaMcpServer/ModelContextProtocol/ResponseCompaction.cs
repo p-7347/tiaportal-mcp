@@ -7,7 +7,7 @@ namespace TiaMcpServer.ModelContextProtocol
 {
     /// <summary>
     /// Shorter list replies for the tools whose replies were the largest (measured 2026-12-16 on the
-    /// Mahindra PLC_1: GetTags 955k characters for 3,624 tags, GetBlocks 219k for 829 blocks,
+    /// A large test PLC: GetTags about 1M characters for a few thousand tags, GetBlocks about 200k for several hundred blocks,
     /// GetBlockInterface 93k for one 308-member DB). Past about 100k characters the client refuses
     /// the reply and saves it to a file, so those calls were of no use at all.
     ///

@@ -35,18 +35,18 @@ namespace TiaMcpServer.Siemens
         //   text is turned into XML by TIA itself: a scratch FB with the target block's
         //   interface and the text as its body is generated from a source, compiled, exported,
         //   and deleted again; its network is what gets inserted (the manual trick used for the
-        //   Vision_2D Cell ID network, 2026-10-16).
+        //   camera ID network, 2026-10-16).
         // - Title and comment. A replaced network keeps its title and comment when the new one
         //   brings none; an SCL network always arrives without them (the scratch FB has none), which
-        //   dropped "Vision : 2D Result Check" from a replaced network (2026-10-20). 'title' sets
+        //   dropped "Camera : Result Check" from a replaced network (2026-10-20). 'title' sets
         //   the title of a replaced or inserted network explicitly.
         // - New Static members. 'addStatics' adds SCL declarations to the FB's Static section in the
         //   same import, so a new network can use '#sNew' without a separate interface edit; the
         //   scratch FB of an SCL network sees them too.
         // - Scratch compile errors are reported as such: the scratch FB is a copy of the interface
         //   only, and some errors it reports never show in the real block (a DB length error on
-        //   19_G2U5_Vision_2D_Interface, 2026-10-22), so the message says where they come from.
-        // - CopyNetwork takes a network from another block, renames text in it ('G2U5' -> 'G2U6')
+        //   Station1_Camera_Interface, 2026-10-22), so the message says where they come from.
+        // - CopyNetwork takes a network from another block, renames text in it ('Station1' -> 'Station2')
         //   and inserts or replaces it through the same path.
 
         public sealed class NetworkEditResult

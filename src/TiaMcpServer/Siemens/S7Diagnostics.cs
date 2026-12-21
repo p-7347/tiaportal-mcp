@@ -162,7 +162,7 @@ namespace TiaMcpServer.Siemens
             }).ToList();
         }
 
-        // tagNames are plain dotted symbol paths (e.g. "MainAssy.Mode.Dry_Run" for a global DB
+        // tagNames are plain dotted symbol paths (e.g. "MachineDb.Mode.Dry_Run" for a global DB
         // member, no TIA-style quoting) - getPlcTagBySymbol resolves each one independently, so
         // an unknown name becomes a per-tag Error entry rather than failing the whole batch.
         public List<S7TagValue> ReadTagValues(IEnumerable<string> tagNames)

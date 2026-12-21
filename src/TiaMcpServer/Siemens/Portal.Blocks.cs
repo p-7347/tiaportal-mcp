@@ -46,7 +46,7 @@ namespace TiaMcpServer.Siemens
                     var group = GetPlcBlockGroupByPath(softwarePath, path);
                     if (group is not null)
                     {
-                        // An exact name wins over the regex reading. Names like '5_G2U1_Home[0]'
+                        // An exact name wins over the regex reading. Names like '5_Station1_Home[0]'
                         // contain regex characters, and as a regex '[0]' means "the character 0",
                         // so the paths GetBlocks itself returns could not be resolved without
                         // escaping. Find is also a single Openness call instead of reading every
@@ -76,7 +76,7 @@ namespace TiaMcpServer.Siemens
                             block = group.Blocks.FirstOrDefault(b => b.Name.Equals(regexName, StringComparison.OrdinalIgnoreCase));
                         }
 
-                        // A bare name ('5_G2U1_Home[0]') of a block in a subgroup: callers had to look
+                        // A bare name ('5_Station1_Home[0]') of a block in a subgroup: callers had to look
                         // up the full path first. Take it when exactly one block has that name.
                         if (block is null && path.Length == 0)
                         {

@@ -22,7 +22,7 @@ namespace TiaMcpServer.ModelContextProtocol
          Description("Read the fingerprints (checksums of interface, program code, comments, properties, ...) of the program blocks in a group, without exporting anything. Save them with 'saveFile' and later pass that file as 'compareFile' to list exactly which blocks changed and in which aspect, e.g. 'what changed since yesterday'. Fingerprints reflect what users edited, not compile results; inconsistent blocks must be compiled first")]
         public static ResponseBlockFingerprints GetBlockFingerprints(
             [Description("softwarePath: PLC software, e.g. 'PLC_1'")] string softwarePath,
-            [Description("groupPath: optional block group, e.g. '009_Servo'; empty reads every block (may stop after about 40 s on a large PLC)")] string groupPath = "",
+            [Description("groupPath: optional block group, e.g. 'Motion'; empty reads every block (may stop after about 40 s on a large PLC)")] string groupPath = "",
             [Description("regexName: optional regular expression on the block name")] string regexName = "",
             [Description("saveFile: optional absolute path of a JSON file to write the fingerprints to, for a later 'compareFile'")] string saveFile = "",
             [Description("compareFile: optional absolute path of a file written earlier with 'saveFile'; the reply then lists changed, added and removed blocks instead of all fingerprints")] string compareFile = "",

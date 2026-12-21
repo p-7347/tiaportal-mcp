@@ -16,7 +16,7 @@ namespace TiaMcpServer.Siemens
     /// no Openness types, so an Add-In can call it on text it rendered itself.
     ///
     /// Why it matters: an IEC timer or edge instance keeps its state between calls. Calling one
-    /// instance for several inputs (live 2026-12-16: 2_G3U8_Input NW3, eight TONs on
+    /// instance for several inputs (live 2026-12-16: 2_Station3_Input NW3, eight TONs on
     /// #"Sensor Delay"[0]) makes every call see the previous call's input, so Q never comes. A
     /// repeat can also be intended (calls in IF/ELSE branches, of which only one runs per scan), so
     /// the result is a list of suspects, not of errors.

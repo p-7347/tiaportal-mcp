@@ -226,8 +226,8 @@ namespace TiaMcpServer.Siemens
     }
 
     /// <summary>
-    /// TIA Portal allows object names that are not valid Windows file names - the CPU01 project has
-    /// blocks named 'T_Data->HMI' and 'GTS_EQ_I/FLower' - so every export that turns a name into a
+    /// TIA Portal allows object names that are not valid Windows file names - a real project has
+    /// blocks named 'Data->HMI' and 'Valve_Up/Down' - so every export that turns a name into a
     /// file or folder name goes through here. Lookups by name still use the real name.
     /// </summary>
     internal static class FileNames

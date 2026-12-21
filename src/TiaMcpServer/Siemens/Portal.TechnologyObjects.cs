@@ -21,7 +21,7 @@ namespace TiaMcpServer.Siemens
 
         public sealed class TechnologyObjectInfo
         {
-            /// <summary>Group path plus name, e.g. "Axes/SM110".</summary>
+            /// <summary>Group path plus name, e.g. "Axes/Axis_1".</summary>
             public string Path { get; set; } = string.Empty;
             public string Name { get; set; } = string.Empty;
             public string? Type { get; set; }

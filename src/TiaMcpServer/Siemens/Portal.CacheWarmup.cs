@@ -13,7 +13,7 @@ namespace TiaMcpServer.Siemens
     // Portal.Software.Search.cs).
     //
     // The first FindInCode / FindRepeatedInstanceCalls over a whole PLC exports every block once:
-    // on the 574-block Mahindra PLC_1 that was 12 calls and about 8 minutes (live 2026-12-16), all
+    // on a large test PLC that was 12 calls and about 8 minutes (live 2026-12-16), all
     // of it while the client waited. After 'Connect' (and 'OpenTiaProject', 'GoOffline') this walks
     // the blocks and PLC data types of every PLC software in the background and exports the ones
     // whose kept text is missing or older than the object's ModifiedDate, so the first search

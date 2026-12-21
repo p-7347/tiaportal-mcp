@@ -11,7 +11,7 @@ namespace TiaMcpServer.ModelContextProtocol
     /// <summary>
     /// Text search over an export folder (SearchExports). Pure file reading, no TIA Portal.
     ///
-    /// SimaticML splits a symbolic access like "G2U1Assy".PLC_Ins.Pitch over one &lt;Component&gt;
+    /// SimaticML splits a symbolic access like "Station1Assy".Inputs.Position over one &lt;Component&gt;
     /// element per part, so a plain text search never finds it. XML files are therefore read with an
     /// XmlReader: every &lt;Symbol&gt; is joined back to 'A.B.C' and matched as one string, and all other
     /// attribute values and texts (member names, comments, titles, constants) are matched as they are.
@@ -43,7 +43,7 @@ namespace TiaMcpServer.ModelContextProtocol
             public List<string> Unreadable { get; } = new List<string>();
         }
 
-        /// <summary>Quotes and the '#' of locals are dropped, so '"G2U1Assy".PLC_Ins' and 'G2U1Assy.PLC_Ins' match alike.</summary>
+        /// <summary>Quotes and the '#' of locals are dropped, so '"Station1Assy".Inputs' and 'Station1Assy.Inputs' match alike.</summary>
         public static string Normalize(string text) => text.Replace("\"", string.Empty).Replace("#", string.Empty);
 
         public static Result Search(string root, Func<string, bool> fileFilter, Func<string, bool> isMatch, int maxMatches)

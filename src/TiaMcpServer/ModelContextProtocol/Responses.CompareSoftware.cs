@@ -22,7 +22,7 @@ namespace TiaMcpServer.ModelContextProtocol
 
     public class ResponseSoftwareDifference
     {
-        /// <summary>Path in the compare tree, e.g. 'Program blocks/009_Servo/FB_PitchHome_Inch'.</summary>
+        /// <summary>Path in the compare tree, e.g. 'Program blocks/Motion/FB_AxisHome'.</summary>
         public string Path { get; set; } = string.Empty;
 
         /// <summary>ObjectsDifferent, LeftMissing (only on the other side / online), RightMissing (only in this software), ...</summary>

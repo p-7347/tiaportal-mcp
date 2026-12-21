@@ -62,7 +62,7 @@ namespace TiaMcpServer.Siemens
 
         /// <summary>
         /// Who calls a block, up to 'levels' levels: one line per chain from the block up to a block
-        /// nobody calls (an OB) or the level limit, e.g. "FB920 SM_PitchHome_Inch &lt;- FB118 G2U1_SM118 (Multiinstance, NW6) &lt;- OB1 Main".
+        /// nobody calls (an OB) or the level limit, e.g. "FB20 FB_AxisHome &lt;- FB10 Station1_Axis1 (Multiinstance, NW6) &lt;- OB1 Main".
         /// A caller is a referencing block whose location is a call, a multi-instance or an instance DB
         /// and is not a 'Uses' reference (those are the blocks this one calls). Instance DBs end a chain:
         /// the block that calls with them is listed as a caller of the FB itself.
@@ -193,7 +193,7 @@ namespace TiaMcpServer.Siemens
                         continue;
                     }
 
-                    // "@5_G2U1_Home[0] ▶ NW8 (Pitch Home Search)" -> "NW8": the block is already named in the chain
+                    // "@Station1_Home[0] ▶ NW8 (Home Search)" -> "NW8": the block is already named in the chain
                     var where = calls.Select(l => ShortLocation(l.ReferenceLocation)).FirstOrDefault(r => !string.IsNullOrEmpty(r));
                     var how = calls[0].Access + (where != null ? $", {where}" : string.Empty) +
                               (calls.Count > 1 ? $" +{calls.Count - 1}" : string.Empty);

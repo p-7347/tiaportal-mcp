@@ -16,7 +16,7 @@ namespace TiaMcpServer.ModelContextProtocol
          Description("List the members of a data block (global or instance DB) with data type and start value, including members inside structs, UDTs and arrays, e.g. 'S[3].OriginOffset'. Needs no export. Filter with 'regexName' on the member path. Reads only; change one value with 'SetDbStartValue'")]
         public static ResponseDbStartValues GetDbStartValues(
             [Description("softwarePath: PLC software, e.g. 'PLC_1'")] string softwarePath,
-            [Description("blockPath: root-relative path of the data block, e.g. 'Servo/SM_UserData_Origin'")] string blockPath,
+            [Description("blockPath: root-relative path of the data block, e.g. 'Motion/DB_AxisOffsets'")] string blockPath,
             [Description("regexName: optional regular expression on the member path, e.g. 'OriginOffset'")] string regexName = "",
             [Description("maxMembers: maximum number of members listed (default 500)")] int maxMembers = 500)
         {

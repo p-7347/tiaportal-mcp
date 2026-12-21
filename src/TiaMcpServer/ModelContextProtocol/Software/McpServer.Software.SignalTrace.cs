@@ -17,7 +17,7 @@ namespace TiaMcpServer.ModelContextProtocol
          Description("Use to find why a bit or value is (not) set: who writes a global operand, through FB Output/InOut parameters into the called FB, and under which condition. Returns a short text: each writer 'W1 block NW4 \"title\" [LAD] = operand' with its rung as 'IF a / & b' lines (FB locals replaced by the caller's actuals, common prefixes as @1), the call path, direct readers, and with includeOrder the scan order (OB1#seq) flagging a reader that runs before the writer (sees last scan's value) and the last writer that wins. LAD/FBD/SCL; STL, pointers/ANY/PEEK and HMI writes are not seen. Exports each code block once as XML into a cache kept until the block changes; the first call on a PLC stops after about 40 s with 'nextStartAt'")]
         public static ResponseSignalTrace TraceSignal(
             [Description("softwarePath: PLC software, e.g. 'PLC_1'")] string softwarePath,
-            [Description("target: the operand to trace as written in TIA, e.g. '\"G3U5Vision\".\"2D\".CMD.Status.VIS_Ready', '\"Tag_1\"', '%Q12.3' or '\"DB\".arr[5]'")] string target,
+            [Description("target: the operand to trace as written in TIA, e.g. '\"Camera1Data\".\"2D\".CMD.Status.Ready', '\"Tag_1\"', '%Q12.3' or '\"DB\".arr[5]'")] string target,
             [Description("maxDepth: how many FB call levels to follow into (default 6)")] int maxDepth = 6,
             [Description("includeOrder: add the ORDER section, writers and readers in static scan order with 1-scan-late reads flagged (default true)")] bool includeOrder = true,
             [Description("startAt: continue a first call that stopped on time while exporting: the 'nextStartAt' of the previous call (default 0)")] int startAt = 0)

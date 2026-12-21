@@ -16,7 +16,7 @@ namespace TiaMcpServer.Siemens
     {
         // HMI tag usage search (BACKLOG A6), WinCC Unified only. Two steps:
         // 1. HMI tags: every tag whose name matches, or whose PLC tag is the given PLC tag or a
-        //    member of it ('SM_HMIData' finds 'SM_HMIData.S[10].CMD').
+        //    member of it ('HmiData' finds 'HmiData.Axis[10].Cmd').
         // 2. Where those HMI tags are used: tag, resource list and tag parameter dynamizations of
         //    screen items, faceplate interface bindings, script code (event handlers of items and
         //    screens, script dynamizations) that names the tag in quotes, and alarm trigger and
@@ -96,7 +96,7 @@ namespace TiaMcpServer.Siemens
                 {
                     if (string.IsNullOrWhiteSpace(tag))
                     {
-                        throw new PortalException(PortalErrorCode.InvalidParams, "'tag' is empty: give a PLC tag (e.g. 'SM_HMIData.S[10].CMD' or a DB name) or an HMI tag name.");
+                        throw new PortalException(PortalErrorCode.InvalidParams, "'tag' is empty: give a PLC tag (e.g. 'HmiData.Axis[10].Cmd' or a DB name) or an HMI tag name.");
                     }
 
                     var clock = Stopwatch.StartNew();

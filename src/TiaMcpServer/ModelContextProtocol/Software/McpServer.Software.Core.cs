@@ -48,7 +48,7 @@ namespace TiaMcpServer.ModelContextProtocol
          Description("Use after every block change to check it. Compile one code block (OB, FC, FB or DB) instead of the whole PLC, for example right after importing it, and report its compiler messages like 'CompileSoftware' does. Warnings are reported as a successful compile with detail; only errors fail the call")]
         public static ResponseCompileSoftware CompileCodeBlock(
             [Description("softwarePath: PLC software, e.g. 'PLC_1'")] string softwarePath,
-            [Description("blockPath: path of the block below 'Program blocks', e.g. '009_Servo/FB_PitchHome_Inch'")] string blockPath,
+            [Description("blockPath: path of the block below 'Program blocks', e.g. 'Motion/FB_AxisHome'")] string blockPath,
             [Description("password: the password to access adminsitration, default: no password")] string password = "")
         {
             try
