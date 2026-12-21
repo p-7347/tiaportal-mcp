@@ -83,6 +83,35 @@ namespace TiaMcpServer.ModelContextProtocol
         }
 
         [WriteTool]
+        [McpServerTool(Name = "UpdateHmiScreen", Title = "Update HMI screen", Destructive = true, Idempotent = true, OpenWorld = false),
+         Description("Use to change the size (width, height) or screen number of an existing WinCC Unified screen, the screen's own 'Size and position' properties. Every argument left empty keeps the current value. The old values go to a .json backup; returns old and new values as read back. For items on the screen use 'UpdateHmiScreenItem'")]
+        public static ResponseHmiScreenUpdate UpdateHmiScreen(
+            [Description(HmiPathDescription)] string softwarePath,
+            [Description("screenName: name of the screen, as 'GetHmiScreens' lists it, e.g. '1000 Manual Main'")] string screenName,
+            [Description("width: optional new width in pixels, e.g. 1280")] uint? width = null,
+            [Description("height: optional new height in pixels, e.g. 600")] uint? height = null,
+            [Description("screenNumber: optional new screen number, e.g. 1000")] ushort? screenNumber = null)
+        {
+            return Guarded(nameof(UpdateHmiScreen), () =>
+            {
+                var update = Portal.UpdateHmiScreen(softwarePath, screenName, width, height, screenNumber, nameof(UpdateHmiScreen));
+                var screen = update.Screen;
+
+                return new ResponseHmiScreenUpdate
+                {
+                    Message = $"Screen '{screen.Name}' updated: {update.OldWidth}x{update.OldHeight} -> {screen.Width}x{screen.Height}, " +
+                              $"screen number {update.OldScreenNumber} -> {screen.ScreenNumber}.",
+                    Name = screen.Name,
+                    Old = new ResponseHmiScreenInfo { Name = screen.Name, Width = update.OldWidth, Height = update.OldHeight, ScreenNumber = update.OldScreenNumber },
+                    New = new ResponseHmiScreenInfo { Name = screen.Name, Width = screen.Width, Height = screen.Height, ScreenNumber = screen.ScreenNumber },
+                    Backup = update.Backup.Path,
+                    BackupWarning = update.Backup.Warning,
+                    Meta = new JsonObject { ["timestamp"] = DateTime.Now, ["success"] = true }
+                };
+            });
+        }
+
+        [WriteTool]
         [McpServerTool(Name = "DeleteHmiScreen", Title = "Delete HMI screen", Destructive = true, Idempotent = true, OpenWorld = false),
          Description("Delete a WinCC Unified screen and all its items")]
         public static ResponseDeleted DeleteHmiScreen(
