@@ -91,7 +91,7 @@ namespace TiaMcpServer.ModelContextProtocol
 
         [McpServerTool(Name = "BrowsePlcTagsDirect", Title = "Browse PLC tags (S7CommPlus)", ReadOnly = true, OpenWorld = false), Description("EXPERIMENTAL. Lists symbolic tags the directly-connected CPU exposes (name, data type, internal access sequence) - requires ConnectPlcDirect first. Read-only; does not modify anything on the PLC. Every sub-member of every nested FB instance is its own tag - a real project can expose hundreds of thousands of them, confirmed live, so pass regexName (e.g. a DB name) rather than browsing unfiltered.")]
         public static ResponseS7TagBrowse BrowsePlcTagsDirect(
-            [Description("regexName: optional case-insensitive regex to filter tag names, e.g. 'MainAssy' or '^MyDb\\\\.'")] string? regexName = null)
+            [Description("regexName: optional case-insensitive regex to filter tag names, e.g. 'MachineDb' or '^MyDb\\\\.'")] string? regexName = null)
         {
             try
             {
@@ -119,9 +119,9 @@ namespace TiaMcpServer.ModelContextProtocol
             }
         }
 
-        [McpServerTool(Name = "ReadPlcTagValuesDirect", Title = "Read live PLC tag values (S7CommPlus)", ReadOnly = true, OpenWorld = false), Description("EXPERIMENTAL. Read live values from the CPU connected with 'ConnectPlcDirect' by symbolic name, dotted without quotes (e.g. 'MainAssy.Mode.Dry_Run', 'MyTag'). Read-only; a bad tag is reported per item instead of failing the call")]
+        [McpServerTool(Name = "ReadPlcTagValuesDirect", Title = "Read live PLC tag values (S7CommPlus)", ReadOnly = true, OpenWorld = false), Description("EXPERIMENTAL. Read live values from the CPU connected with 'ConnectPlcDirect' by symbolic name, dotted without quotes (e.g. 'MachineDb.Mode.Dry_Run', 'MyTag'). Read-only; a bad tag is reported per item instead of failing the call")]
         public static ResponseS7TagValues ReadPlcTagValuesDirect(
-            [Description("tagNames: symbolic tag names to read, e.g. [\"MainAssy.Mode.Dry_Run\", \"MyGlobalDb.Counter\"]")] string[] tagNames)
+            [Description("tagNames: symbolic tag names to read, e.g. [\"MachineDb.Mode.Dry_Run\", \"MyGlobalDb.Counter\"]")] string[] tagNames)
         {
             try
             {
@@ -153,7 +153,7 @@ namespace TiaMcpServer.ModelContextProtocol
 
         [McpServerTool(Name = "WritePlcTagValueDirect", Title = "Write live PLC tag values (S7CommPlus)", Destructive = true, Idempotent = false, OpenWorld = false), Description("EXPERIMENTAL and DESTRUCTIVE. Write values to the CPU connected with 'ConnectPlcDirect'. PLCSIM ONLY: the protocol cannot tell PLCSIM from a real CPU, so you are the only safety check - never confirm against a possibly real CPU. Writes only with confirm=true AND confirmPlcSimOnly=true; otherwise returns a preview (current and new value). Types: Bool (true/false/1/0), Int, DInt, Real, Time (integer ms or e.g. '300ms', '10s'). Refuses more than 10 tags and names that look like F-DB/safety tags (best effort). Returns old and new values")]
         public static ResponseS7TagWrites WritePlcTagValueDirect(
-            [Description("tagNames: symbolic tag names to write, same dotted format as ReadPlcTagValuesDirect, e.g. [\"MainAssy.Mode.Dry_Run\"]")] string[] tagNames,
+            [Description("tagNames: symbolic tag names to write, same dotted format as ReadPlcTagValuesDirect, e.g. [\"MachineDb.Mode.Dry_Run\"]")] string[] tagNames,
             [Description("values: new value for each tag, same order/length as tagNames, e.g. [\"true\"]")] string[] values,
             [Description("confirm: must be true to actually write (default false = preview only, writes nothing)")] bool confirm = false,
             [Description("confirmPlcSimOnly: must be true to actually write - you are asserting the connected target is PLCSIM, never a real line (default false = preview only, writes nothing)")] bool confirmPlcSimOnly = false)

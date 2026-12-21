@@ -342,7 +342,7 @@ namespace TiaMcpServer.Siemens
                     catch (Exception ex) when (ex is not PortalException pex || pex.Code != PortalErrorCode.InvalidState || IsUnsupportedForDocuments(pex))
                     {
                         // TIA Portal refuses a source document for whole categories of object -
-                        // STL and mixed-language blocks, and (live, Mahindra CPU01) LAD blocks in
+                        // STL and mixed-language blocks, and (live, real project) LAD blocks in
                         // a project last edited before V20 Update 4, which fail with a
                         // SimaticSdEnabler error rather than EngineeringNotSupportedException.
                         // FindInCode then reported those blocks as unsearchable, or a caller got

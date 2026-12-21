@@ -20,7 +20,7 @@ namespace TiaMcpServer.ModelContextProtocol
         [McpServerTool(Name = "TracePlcTagValuesDirect", Title = "Trace PLC tag changes (S7CommPlus)", ReadOnly = true, Idempotent = false, OpenWorld = false),
          Description("EXPERIMENTAL. Read-only. Reads up to 32 tags from the CPU connected with 'ConnectPlcDirect' every intervalMs (min 50) for durationMs (max 40000) and returns only the changes: 'start' (first values), 'events' ('+1234 Tag 0->1', ms after the first sample) and 'end' (last value of each tag that changed). Use to see WHEN signals change (a step that hangs, two sensors on together) - one ReadPlcTagValuesDirect call only shows a moment. Polling: a pulse shorter than the gap between samples ('maxGapMs') can be missed. For longer than 40 s call again. Tag names as in ReadPlcTagValuesDirect")]
         public static ResponseS7Trace TracePlcTagValuesDirect(
-            [Description("tagNames: symbolic tag names, dotted without outer quotes, at most 32, e.g. [\"G2U1_Auto.Step\", \"SM_Interface.S[18].\\\"S->P\\\".\\\"command.Done\\\"\"]")] string[] tagNames,
+            [Description("tagNames: symbolic tag names, dotted without outer quotes, at most 32, e.g. [\"Station1_Auto.Step\", \"AxisInterface.Axis[18].\\\"S->P\\\".\\\"command.Done\\\"\"]")] string[] tagNames,
             [Description("intervalMs: time between samples in ms, 50-10000 (default 100)")] int intervalMs = 100,
             [Description("durationMs: how long to trace in ms, 500-40000 (default 10000)")] int durationMs = 10000,
             [Description("maxEvents: most change lines returned, 1-1000 (default 200); the rest are only counted in 'eventsDropped' (and are in the CSV)")] int maxEvents = 200,

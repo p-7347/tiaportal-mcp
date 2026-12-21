@@ -17,7 +17,7 @@ namespace TiaMcpServer.ModelContextProtocol
             [Description(HmiPathDescription)] string softwarePath,
             [Description("screenName: the screen to copy, as 'GetHmiScreens' lists it")] string screenName,
             [Description("newScreenName: name of the new screen")] string newScreenName,
-            [Description("replace: optional text replacements applied in order to every copied string, as 'from=>to' pairs separated by ';', e.g. 'Servo01=>Servo02;SM118=>SM119'. Matching is case-sensitive")] string replace = "",
+            [Description("replace: optional text replacements applied in order to every copied string, as 'from=>to' pairs separated by ';', e.g. 'Servo01=>Servo02;Axis01=>Axis02'. Matching is case-sensitive")] string replace = "",
             [Description("screenNumber: optional screen number of the new screen")] ushort? screenNumber = null,
             [Description("copyStyleClass: copy each item's style class ('StyleItemClass', e.g. 'SimplifiedAlarmControl'), which decides the runtime look (default true); false gives the copies the default style of their kind")] bool copyStyleClass = true)
         {
@@ -255,7 +255,7 @@ namespace TiaMcpServer.ModelContextProtocol
 
                 if (arrow <= 0)
                 {
-                    throw new McpException($"'replace' entry '{text}' is not 'from=>to'. Example: 'Servo01=>Servo02;SM118=>SM119'.");
+                    throw new McpException($"'replace' entry '{text}' is not 'from=>to'. Example: 'Servo01=>Servo02;Axis01=>Axis02'.");
                 }
 
                 pairs.Add(new KeyValuePair<string, string>(text.Substring(0, arrow), text.Substring(arrow + 2)));

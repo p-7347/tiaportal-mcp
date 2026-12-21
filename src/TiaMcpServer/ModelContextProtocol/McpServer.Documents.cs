@@ -296,7 +296,7 @@ namespace TiaMcpServer.ModelContextProtocol
         [McpServerTool(Name = "ExportAsDocuments", Title = "Export as documents", Destructive = true, Idempotent = true, OpenWorld = false), Description("Export as documents (.s7dcl/.s7res) from a block in the PLC software to path")]
         public static ResponseExportAsDocuments ExportAsDocuments(
             [Description("softwarePath: PLC software, e.g. 'PLC_1'")] string softwarePath,
-            [Description("blockPath: path of the block relative to 'Program blocks', '/'-separated, e.g. '009_Servo/zGDBs/SM_UserData_Origin'")] string blockPath,
+            [Description("blockPath: path of the block relative to 'Program blocks', '/'-separated, e.g. 'Motion/Data/DB_AxisOffsets'")] string blockPath,
             [Description("exportPath: absolute directory")] string exportPath,
             [Description("preservePath: preserves the path/structure of the PLC software")] bool preservePath = false)
         {

@@ -9,7 +9,7 @@ namespace TiaMcpServer.Siemens.SignalTrace
     {
         public string Ob = "";        // e.g. "OB1"
         public int Seq;               // order inside that OB's tree (network visits)
-        public string Path = "";      // "Main NW1 > Program Call NW2 > ... > Vision_2D NW4"
+        public string Path = "";      // "Main NW1 > Program Call NW2 > ... > FB_Camera NW4"
         public bool Conditional;      // somewhere on the path a call has an EN / IF condition
         public override string ToString() => $"{Ob}#{Seq}{(Conditional ? " (cond. call)" : "")}";
     }

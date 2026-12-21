@@ -12,3 +12,14 @@ tia-inventory/
 # (e.g. the S7CommPlusDriver submodule under third_party/) run for local testing. Never commit:
 # these let anyone with the file decrypt the matching TLS session's traffic.
 key_*.log
+
+# Real project / customer data that may sit in a local checkout. Never commit:
+# exports, snapshots, inventories, AML/CAx files, network scans (IP/MAC) and Claude outputs.
+Claude outputs/
+proneta_test_export.csv
+*proneta*.csv
+*.aml
+inventory.sqlite
+*.sqlite
+_tmp_export*/
+src/TiaMcpServer/.bin-*/

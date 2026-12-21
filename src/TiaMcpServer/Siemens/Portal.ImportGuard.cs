@@ -72,7 +72,7 @@ namespace TiaMcpServer.Siemens
             @"^\s*(FUNCTION_BLOCK|FUNCTION|ORGANIZATION_BLOCK|DATA_BLOCK|TYPE)\s+(?:""([^""]+)""|([A-Za-z_][A-Za-z0-9_]*))",
             RegexOptions.Multiline | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
-        /// <summary>Names of the blocks or types a source file declares, e.g. FUNCTION_BLOCK "FB_Pitch".</summary>
+        /// <summary>Names of the blocks or types a source file declares, e.g. FUNCTION_BLOCK "FB_Motor".</summary>
         internal static List<string> SourceObjectNames(string file, bool isType)
         {
             string text;

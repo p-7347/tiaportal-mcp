@@ -263,7 +263,7 @@ namespace TiaMcpServer
                             "'HMI_1/HMI_RT_1'; a PLC in a PC station or device group takes its parent path, e.g. " +
                             "'PC-System_1/Software PLC_1'. Block, " +
                             "type and group paths are '/'-separated and relative to their system folder ('Program blocks', " +
-                            "'PLC data types', 'PLC tags'), e.g. '009_Servo/zGDBs/SM_UserData_Origin'; an empty groupPath means " +
+                            "'PLC data types', 'PLC tags'), e.g. 'Motion/Data/DB_AxisOffsets'; an empty groupPath means " +
                             "that root. File paths ('exportPath', 'importPath') are absolute paths on the PC running this server. " +
                             "(5) Formats: XML (SimaticML) is complete and is what 'ImportXmlBlock' and 'EditBlockNetwork' use; " +
                             "documents (.s7dcl/.s7res, V20+) are readable text for review; external source (.scl/.db/.awl) " +

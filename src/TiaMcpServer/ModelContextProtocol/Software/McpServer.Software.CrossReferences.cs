@@ -77,7 +77,7 @@ namespace TiaMcpServer.ModelContextProtocol
             [Description("filter: 'AllObjects' (default), 'ObjectsWithReferences', 'ObjectsWithoutReferences' or 'UnusedObjects'")] string filter = "AllObjects",
             [Description("maxDepth: 1 = sources and their references (default), 2 = also source children, 3 = also reference locations. Keeps large results manageable")] int maxDepth = 1,
             [Description("maxReferences: optional cap on the number of references returned; the walk also stops by itself after about 40 s. Either way 'truncated' is true and 'stoppedReason' says why - narrow 'objectPath' (e.g. one tag or block) to get the rest")] int? maxReferences = null,
-            [Description("callers: for a block, 1-5 lists who calls it up that many levels instead of the full result, one line per chain, e.g. 'FB920 SM_PitchHome_Inch <- FB118 G2U1_SM118 (Multiinstance, NW6) <- OB1 Main'. 0 (default) = the normal result")] int callers = 0)
+            [Description("callers: for a block, 1-5 lists who calls it up that many levels instead of the full result, one line per chain, e.g. 'FB20 FB_AxisHome <- FB10 Station1_Axis1 (Multiinstance, NW6) <- OB1 Main'. 0 (default) = the normal result")] int callers = 0)
         {
             try
             {

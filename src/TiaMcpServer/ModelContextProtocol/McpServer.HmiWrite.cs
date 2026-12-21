@@ -199,7 +199,7 @@ namespace TiaMcpServer.ModelContextProtocol
             [Description(HmiPathDescription)] string softwarePath,
             [Description("screenName: name of the screen")] string screenName,
             [Description("name: name of the new faceplate container, unique on the screen")] string name,
-            [Description("faceplateType: the faceplate type with version, exactly as 'GetHmiScreenItems' shows it, e.g. 'V0.0.7\\Servo_Faceplate_2'")] string faceplateType,
+            [Description("faceplateType: the faceplate type with version, exactly as 'GetHmiScreenItems' shows it, e.g. 'V0.0.1\\Axis_Faceplate'")] string faceplateType,
             [Description("left: optional x position in pixels")] int? left = null,
             [Description("top: optional y position in pixels")] int? top = null,
             [Description("width: optional width in pixels")] uint? width = null,
@@ -243,7 +243,7 @@ namespace TiaMcpServer.ModelContextProtocol
             [Description("name: name of the new HMI tag")] string name,
             [Description("dataType: optional data type, e.g. 'Bool' or 'Int'. An internal tag without one becomes Int; a PLC-linked tag takes the PLC tag's type by default")] string? dataType = null,
             [Description("connection: optional HMI connection name, e.g. 'HMI_Connection_1'")] string? connection = null,
-            [Description("plcTag: optional PLC tag, e.g. '\"MainAssy\".Mode.Dry_Run' or 'Tag_1'")] string? plcTag = null)
+            [Description("plcTag: optional PLC tag, e.g. '\"MachineDb\".Mode.Dry_Run' or 'Tag_1'")] string? plcTag = null)
         {
             return Guarded(nameof(CreateHmiTag), () =>
             {

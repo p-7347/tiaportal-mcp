@@ -16,7 +16,7 @@ namespace TiaMcpServer.ModelContextProtocol
          Description("Use before changing or renaming a PLC or HMI tag to find where it shows up on a WinCC Unified HMI: the HMI tags connected to the PLC tag, then every dynamization, faceplate interface binding, event or dynamization script and alarm using them. A DB or struct name also finds its members. Screens are indexed once; on a big HMI the first calls may stop early - call again with the same arguments to continue")]
         public static ResponseHmiTagUsage GetHmiTagUsage(
             [Description("softwarePath: HMI software, e.g. 'HMI_1/HMI_RT_1'")] string softwarePath,
-            [Description("tag: the PLC tag as the HMI tag shows it, e.g. 'SM_HMIData.SwLamp_S[10].Origin_Sw', a DB or struct name such as 'SM_HMIData', or an HMI tag name")] string tag,
+            [Description("tag: the PLC tag as the HMI tag shows it, e.g. 'HmiData.Buttons[10].Home_Sw', a DB or struct name such as 'HmiData', or an HMI tag name")] string tag,
             [Description("useRegex: treat 'tag' as a regular expression on HMI tag names and PLC tags (default false)")] bool useRegex = false,
             [Description("screenRegex: optional regular expression on screen names to search fewer screens, e.g. '^Servo'")] string screenRegex = "",
             [Description("includeScripts: also search event and dynamization scripts for the tag name in quotes (default true)")] bool includeScripts = true,

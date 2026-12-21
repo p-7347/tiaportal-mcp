@@ -57,7 +57,7 @@ namespace TiaMcpServer.Siemens
                 {
                     if (string.IsNullOrWhiteSpace(target))
                     {
-                        throw new PortalException(PortalErrorCode.InvalidParams, "'target' is required, e.g. '\"G3U5Vision\".\"2D\".CMD.Status.VIS_Ready' or '%Q12.3'.");
+                        throw new PortalException(PortalErrorCode.InvalidParams, "'target' is required, e.g. '\"Camera1Data\".\"2D\".CMD.Status.Ready' or '%Q12.3'.");
                     }
 
                     if (startAt < 0)

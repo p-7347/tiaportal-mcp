@@ -233,7 +233,7 @@ One prompt has no tool of its own: `ModifyBlockWorkflow` (`softwarePath`, `block
 the model through a block change step by step - go offline, read the block, save fingerprints, change it
 with `EditBlockNetwork` or `SetDbStartValue` (LAD preview first), compile only that block, compare
 fingerprints - and tells it to stop and show the error after two failures of the same step. Quote the
-change text, e.g. `/mcp__tia-mcp-server__ModifyBlockWorkflow PLC_1 "009_Servo/FB_PitchHome_Inch" "set the step to 0.5 mm"`.
+change text, e.g. `/mcp__tia-mcp-server__ModifyBlockWorkflow PLC_1 "Motion/FB_AxisHome" "set the step to 0.5 mm"`.
 The server instructions carry the same routine in short form.
 
 ## Resources
@@ -333,7 +333,7 @@ group the type already lives in to replace it.
 - As of 2025-09-02: Importing Ladder (LAD) blocks from SIMATIC SD documents requires the companion `.s7res` file to contain en-US tags for all items; otherwise import may fail. This is a known limitation/bug in TIA Portal Openness.
  - `ExportXmlBlock` requires a fully qualified `blockPath` like `Group/Subgroup/Name`. If only a name is provided, the tool fails with an error result that may include suggestions for likely full paths.
 - __`GetBlocks`/`GetTypes`/`FindInCode` enumeration cost doesn't shrink with a name filter.__
-  Measured on a ~1000-block project: `GetBlocks` with no filter took ~75s, `GetTypes` ~10s. The
+  Measured on a large project: `GetBlocks` with no filter took ~75s, `GetTypes` ~10s. The
   regex filter (`regexName`/`nameFilter`) is applied per object only after its name has already
   been read from Openness, so a narrow filter still pays the cost of walking every object in the
   PLC - it only shrinks the *result*, not the time the call takes. `FindInCode` additionally

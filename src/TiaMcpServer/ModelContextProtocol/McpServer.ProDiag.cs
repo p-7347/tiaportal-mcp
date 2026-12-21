@@ -16,8 +16,8 @@ namespace TiaMcpServer.ModelContextProtocol
          Description("Use to see how ProDiag is set up in a PLC before configuring alarms or the WinCC PLC code view: lists the ProDiag FBs (version, settings, instance DBs), the FBs that define supervisions on their members (count, and supervised operand, conditions and categories of the first ones), and the instance DBs assigned to a ProDiag FB. Walks the blocks of a group; reads only")]
         public static ResponseProDiagInfo GetProDiagInfo(
             [Description("softwarePath: PLC software, e.g. 'PLC_1'")] string softwarePath,
-            [Description("groupPath: optional root-relative block group to search, e.g. 'Libraries/06.Communication'; empty searches the whole program")] string groupPath = "",
-            [Description("regexName: optional regular expression on the block name, e.g. 'ProDiag|G2U5'")] string regexName = "",
+            [Description("groupPath: optional root-relative block group to search, e.g. 'Libraries/Communication'; empty searches the whole program")] string groupPath = "",
+            [Description("regexName: optional regular expression on the block name, e.g. 'ProDiag|Station1'")] string regexName = "",
             [Description("maxSupervisions: attributes listed per supervised FB (default 5); 'count' is always the full number")] int maxSupervisions = 5)
         {
             try

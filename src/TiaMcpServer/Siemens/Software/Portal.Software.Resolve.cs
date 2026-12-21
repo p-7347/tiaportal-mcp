@@ -185,7 +185,7 @@ namespace TiaMcpServer.Siemens
                 {
                     var itemName = name(item);
 
-                    // The exact name always matches: names like '6_G2U5_Auto[0]' read as a regex
+                    // The exact name always matches: names like '6_Station1_Auto[0]' read as a regex
                     // mean "...Auto0", so a filter copied from a block name found nothing.
                     if (!string.Equals(itemName, regexName, StringComparison.OrdinalIgnoreCase))
                     {

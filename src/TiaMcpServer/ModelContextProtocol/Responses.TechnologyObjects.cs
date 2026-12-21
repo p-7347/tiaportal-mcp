@@ -9,7 +9,7 @@ namespace TiaMcpServer.ModelContextProtocol
 
     public class ResponseTechnologyObject
     {
-        /// <summary>Group path plus name, e.g. "Axes/SM110"; pass it as 'objectPath'.</summary>
+        /// <summary>Group path plus name, e.g. "Axes/Axis_1"; pass it as 'objectPath'.</summary>
         public string Path { get; set; } = string.Empty;
 
         public string Name { get; set; } = string.Empty;

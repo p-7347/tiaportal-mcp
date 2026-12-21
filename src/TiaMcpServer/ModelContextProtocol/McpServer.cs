@@ -934,7 +934,7 @@ namespace TiaMcpServer.ModelContextProtocol
 
         /// <summary>
         /// The group part of a resolved path. A block or type name may itself contain '/'
-        /// (live: 'GTS_EQ_I/FLower'), so strip the known name instead of splitting at the last '/'.
+        /// (live: 'Valve_Up/Down'), so strip the known name instead of splitting at the last '/'.
         /// </summary>
         private static string GroupOf(string path, string? name)
         {

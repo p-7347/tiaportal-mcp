@@ -22,7 +22,7 @@ namespace TiaMcpServer.ModelContextProtocol
         [McpServerTool(Name = "GetBlockInfo", Title = "Get block info", ReadOnly = true, OpenWorld = false), Description("Show one program block: path, type, programming language, memory layout, consistency, know-how protection, modified date and attributes")]
         public static ResponseBlockInfo GetBlockInfo(
             [Description("softwarePath: PLC software, e.g. 'PLC_1'")] string softwarePath,
-            [Description("blockPath: path of the block relative to 'Program blocks', '/'-separated, e.g. '009_Servo/zGDBs/SM_UserData_Origin'")] string blockPath)
+            [Description("blockPath: path of the block relative to 'Program blocks', '/'-separated, e.g. 'Motion/Data/DB_AxisOffsets'")] string blockPath)
         {
             try
             {
@@ -66,7 +66,7 @@ namespace TiaMcpServer.ModelContextProtocol
         [McpServerTool(Name = "GetBlocks", Title = "Get blocks", ReadOnly = true, OpenWorld = false), Description("Use to find a block's path from its name. Flat list with each block's path (the path shows its groups); for the group tree, empty groups included, use 'GetSoftwareTree' with sections 'blocks'. List the program blocks of a PLC software, optionally filtered by a name or regular expression")]
         public static ResponseBlocks GetBlocks(
             [Description("softwarePath: PLC software, e.g. 'PLC_1'")] string softwarePath,
-            [Description("regexName: regular expression on the block name, matched anywhere ('G3U' also matches G3U10; ^...$ for an exact name); empty finds all")] string regexName = "",
+            [Description("regexName: regular expression on the block name, matched anywhere ('St1' also matches St10; ^...$ for an exact name); empty finds all")] string regexName = "",
             [Description("includeAttributes: also return every Openness attribute of each block (about 30 each; reading them is most of this tool's run time). Name, path, language and consistency come either way")] bool includeAttributes = false,
             [Description("offset: number of matching blocks to skip, for paging through a large PLC. Default 0")] int offset = 0,
             [Description("limit: maximum number of blocks to return (default 300); 0 returns all. 'totalCount' in the reply is the number of matches before paging")] int limit = ResponseCompaction.DefaultListLimit,
@@ -173,7 +173,7 @@ namespace TiaMcpServer.ModelContextProtocol
         [McpServerTool(Name = "ExportXmlBlock", Title = "Export block as XML", Destructive = true, Idempotent = true, OpenWorld = false), Description("Use to get a block's full SimaticML (lossless; what 'ImportXmlBlock' and 'EditBlockNetwork' use), e.g. as the source of a network; to read code prefer 'GetBlockSource'. Writes one XML file named after the block into exportPath, below its group folders when preservePath is true. An existing file is replaced; inconsistent blocks are rejected")]
         public static ResponseExportXmlBlock ExportXmlBlock(
             [Description("softwarePath: PLC software, e.g. 'PLC_1'")] string softwarePath,
-            [Description("blockPath: path of the block relative to 'Program blocks', '/'-separated, e.g. '009_Servo/zGDBs/SM_UserData_Origin' (a bare name works only when it is unique). 'GetBlocks' or 'ResolveObjectPath' give it")] string blockPath,
+            [Description("blockPath: path of the block relative to 'Program blocks', '/'-separated, e.g. 'Motion/Data/DB_AxisOffsets' (a bare name works only when it is unique). 'GetBlocks' or 'ResolveObjectPath' give it")] string blockPath,
             [Description("exportPath: absolute directory on the PC running this server, e.g. 'C:\\Temp\\export'; relative paths are rejected. The file is named after the block")] string exportPath,
             [Description("preservePath: preserves the path/structure of the PLC software")] bool preservePath = false)
         {
@@ -314,7 +314,7 @@ namespace TiaMcpServer.ModelContextProtocol
         public static ResponseImportXmlBlock ImportXmlBlock(
             [Description("softwarePath: PLC software, e.g. 'PLC_1'")] string softwarePath,
             [Description("importPath: absolute path of the .xml file on the PC running this server, e.g. one written by 'ExportXmlBlock'")] string importPath,
-            [Description("groupPath: block group that receives the block, relative to 'Program blocks' and '/'-separated, e.g. '009_Servo/zGDBs'; empty string for the Program blocks root. Left out: the group of the existing block of that name, else the root")] string? groupPath = null,
+            [Description("groupPath: block group that receives the block, relative to 'Program blocks' and '/'-separated, e.g. 'Motion/Data'; empty string for the Program blocks root. Left out: the group of the existing block of that name, else the root")] string? groupPath = null,
             [Description("allowOlderFile: import even when the object it replaces was changed in TIA Portal after the file was written (default false: refused, an older file would undo that change)")] bool allowOlderFile = false)
         {
             WritePolicy.EnsureEnabled(nameof(ImportXmlBlock));
@@ -359,7 +359,7 @@ namespace TiaMcpServer.ModelContextProtocol
             IProgress<ProgressNotificationValue> progress,
             [Description("softwarePath: PLC software, e.g. 'PLC_1'")] string softwarePath,
             [Description("exportPath: absolute directory on the PC running this server, e.g. 'C:\\Temp\\export'; relative paths are rejected. Files are named after the blocks")] string exportPath,
-            [Description("regexName: regular expression on the block name, matched anywhere ('G3U' also matches G3U10; ^...$ for an exact name); empty finds all")] string regexName = "",
+            [Description("regexName: regular expression on the block name, matched anywhere ('St1' also matches St10; ^...$ for an exact name); empty finds all")] string regexName = "",
             [Description("preservePath: preserves the path/structure of the PLC software")] bool preservePath = false,
             [Description("includeAttributes: return each exported object's Openness attributes (about 30 each); pass false for a large export, the files are written either way")] bool includeAttributes = true,
             [Description("startAt: continue an export that stopped on time: the 'nextStartAt' of the previous call (default 0)")] int startAt = 0)
@@ -505,7 +505,7 @@ namespace TiaMcpServer.ModelContextProtocol
          Description("List the interface members of a block with data type and attributes. Data block: the attributes TIA Portal reports (detail 'compact', the default, leaves out Name/DataTypeName repeats, DefaultValue/Snapshot equal to StartValue and usual values such as ExternalAccessible True; 'full' lists all), no export, works on inconsistent blocks. FB, FC, OB: read from an export (block consistent, PLC offline), names as 'Static.sDone', attributes Section, Remanence (FB: Retain, NonRetain or SetInIDB = decided in each instance DB), StartValue, Comment")]
         public static ResponseBlockInterface GetBlockInterface(
             [Description("softwarePath: PLC software, e.g. 'PLC_1'")] string softwarePath,
-            [Description("blockPath: root-relative path of the block, e.g. '1_Tests/DB_Block_1' or '009_Servo/FB_PitchHome_Inch'")] string blockPath,
+            [Description("blockPath: root-relative path of the block, e.g. '1_Tests/DB_Block_1' or 'Motion/FB_AxisHome'")] string blockPath,
             [Description(ResponseCompaction.DetailDescription)] string detail = "compact",
             [Description("offset: number of members to skip, for paging through a large block. Default 0")] int offset = 0,
             [Description("limit: maximum number of members to return (default 300); 0 returns all. 'totalCount' is the number before paging")] int limit = ResponseCompaction.DefaultListLimit,
@@ -613,14 +613,14 @@ namespace TiaMcpServer.ModelContextProtocol
          Description("Use to replace, insert or delete one network of a block instead of editing the whole block XML: the new network comes from an XML file (e.g. another block's export) or SCL text ('sclFile'). LAD/FBD parts are put into the flow order TIA requires and IDs renumbered; the block is backed up first; 'previewFile' only writes the edited XML. An inconsistent block is compiled on its own first. The whole block is re-imported, so its interface timestamp changes: an FB's instance DBs recompile and may be reinitialized at the next download")]
         public static ResponseNetworkEdit EditBlockNetwork(
             [Description("softwarePath: PLC software, e.g. 'PLC_1'")] string softwarePath,
-            [Description("blockPath: root-relative path of the block, e.g. 009_Servo/FB_PitchHome_Inch")] string blockPath,
+            [Description("blockPath: root-relative path of the block, e.g. Motion/FB_AxisHome")] string blockPath,
             [Description("action: 'replace', 'insert' (before networkIndex; the network count appends at the end) or 'delete'")] string action,
             [Description("networkIndex: 0-based network number in the block (network 1 in TIA is 0), as 'GetNetworkSource' numbers them")] int networkIndex,
             [Description("networkFile: for replace/insert, absolute path of an XML file holding the network (<SW.Blocks.CompileUnit>), e.g. a block export")] string networkFile = "",
             [Description("sourceNetworkIndex: which network of networkFile to take, 0-based (default 0)")] int sourceNetworkIndex = 0,
             [Description("previewFile: optional absolute path; the edited block XML is written there and nothing is imported")] string previewFile = "",
             [Description("sclFile: for replace/insert, instead of networkFile: absolute path of a text file with the SCL statements of the new network ('#' names refer to this block's interface). TIA compiles it in a scratch FB that is deleted again, also in preview")] string sclFile = "",
-            [Description("title: optional network title for replace/insert, e.g. 'Vision : 2D Result Check'. Empty (default) keeps the replaced network's title and comment when the new network has none (an SCL network never has)")] string title = "",
+            [Description("title: optional network title for replace/insert, e.g. 'Camera : Result Check'. Empty (default) keeps the replaced network's title and comment when the new network has none (an SCL network never has)")] string title = "",
             [Description("addStatics: optional new Static members (FB only) added in the same import, as SCL declarations, e.g. 'sDone : Bool; sCnt : Int := 0; aOld : Array[1..2] of Bool'; a leading RETAIN (or SetInIDB) makes one retentive: 'RETAIN sZero : Real'. The new network can use them right away. For Structs or other sections use 'EditBlockInterface'")] string addStatics = "",
             [Description("compile: compile the block right after the change and return the compiler result in 'compile' (default false), so the next edit does not find it inconsistent. The change stays even if the compile reports errors")] bool compile = false)
         {
@@ -658,15 +658,15 @@ namespace TiaMcpServer.ModelContextProtocol
 
         [WriteTool]
         [McpServerTool(Name = "CopyNetwork", Title = "Copy a network to another block", Destructive = true, Idempotent = false, OpenWorld = false),
-         Description("Use to copy one network into another block (or the same one) with names replaced, e.g. a G2U5 network rolled out to G2U6 with 'G2U5'->'G2U6'. LAD, FBD and SCL; replacements are literal, in order, over the whole network incl. title and comment, and the reply counts each one. Inserts or replaces like 'EditBlockNetwork'; 'addStatics' adds Static members the copy needs; 'previewFile' writes the edited XML without importing. Inconsistent blocks are compiled on their own first")]
+         Description("Use to copy one network into another block (or the same one) with names replaced, e.g. a Station1 network rolled out to Station2 with 'Station1'->'Station2'. LAD, FBD and SCL; replacements are literal, in order, over the whole network incl. title and comment, and the reply counts each one. Inserts or replaces like 'EditBlockNetwork'; 'addStatics' adds Static members the copy needs; 'previewFile' writes the edited XML without importing. Inconsistent blocks are compiled on their own first")]
         public static ResponseNetworkEdit CopyNetwork(
             [Description("softwarePath: PLC software, e.g. 'PLC_1'")] string softwarePath,
-            [Description("sourceBlockPath: root-relative path of the block to copy from, e.g. '19_Vision/19_G2U5_Vision_2D_Interface'")] string sourceBlockPath,
+            [Description("sourceBlockPath: root-relative path of the block to copy from, e.g. 'Vision/Station1_Camera_Interface'")] string sourceBlockPath,
             [Description("sourceNetworkIndex: 0-based network number in the source block (network 1 in TIA is 0)")] int sourceNetworkIndex,
             [Description("targetBlockPath: root-relative path of the block to copy into")] string targetBlockPath,
             [Description("networkIndex: 0-based position in the target: the network to replace, or the one to insert before (the network count appends at the end)")] int networkIndex,
             [Description("action: 'insert' (default) or 'replace'")] string action = "insert",
-            [Description("renames: optional JSON object of text to replace in the copied network, applied in order, e.g. '{\"G2U5\":\"G2U6\",\"VIS_XG1\":\"VIS_XG2\"}'")] string renames = "",
+            [Description("renames: optional JSON object of text to replace in the copied network, applied in order, e.g. '{\"Station1\":\"Station2\",\"Camera1\":\"Camera2\"}'")] string renames = "",
             [Description("addStatics: optional new Static members of the target FB, as SCL declarations, e.g. 'sDone : Bool; aOld : Array[1..2] of Bool'")] string addStatics = "",
             [Description("title: optional title for the copied network; empty keeps the source network's title")] string title = "",
             [Description("previewFile: optional absolute path; the edited target block XML is written there and nothing is imported")] string previewFile = "",
@@ -784,7 +784,7 @@ namespace TiaMcpServer.ModelContextProtocol
          Description("Use to add, change or delete interface variables of an FB, FC, OB or global DB (Input, Output, InOut, Static, Temp, Constant) instead of editing the block XML, e.g. a new Static Bool before a network uses it. Exported, changed, backed up and imported again; several members in one call with 'moreMembers'; 'previewFile' only writes the edited XML. Instance DBs follow their FB. The block must be consistent; compile it afterwards or pass 'compile' true")]
         public static ResponseInterfaceEdit EditBlockInterface(
             [Description("softwarePath: PLC software, e.g. 'PLC_1'")] string softwarePath,
-            [Description("blockPath: root-relative path of the block, e.g. 009_Servo/FB_PitchHome_Inch")] string blockPath,
+            [Description("blockPath: root-relative path of the block, e.g. Motion/FB_AxisHome")] string blockPath,
             [Description("action: 'add', 'update' (change data type, start value or comment) or 'delete'")] string action,
             [Description("section: Input, Output, InOut, Static, Temp or Constant (Return: an FC's return type, update only), e.g. 'Static'")] string section,
             [Description("memberPath: the member inside the section, '.'-separated into Structs, e.g. 'bNew' or 'aux.bNew'; quote a name that contains dots, e.g. 'S.\"command.Busy\"'")] string memberPath,

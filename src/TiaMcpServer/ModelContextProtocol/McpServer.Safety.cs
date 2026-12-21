@@ -23,7 +23,7 @@ namespace TiaMcpServer.ModelContextProtocol
         public static ResponseSafetyInfo GetSafetyInfo(
             [Description("softwarePath: PLC software, e.g. 'PLC_1'")] string softwarePath,
             [Description("includeSignatures: read the F-block signatures (default true); false returns only the status, settings and runtime groups")] bool includeSignatures = true,
-            [Description("groupPath: optional block group to look in, e.g. '005_Safety'; empty checks every block (slower on a large PLC)")] string groupPath = "",
+            [Description("groupPath: optional block group to look in, e.g. 'Safety'; empty checks every block (slower on a large PLC)")] string groupPath = "",
             [Description("regexName: optional regular expression on the block name")] string regexName = "",
             [Description("saveFile: optional absolute path of a JSON file to write the F-block signatures to, for a later 'compareFile', e.g. 'C:\\Temp\\safety_before.json'")] string saveFile = "",
             [Description("compareFile: optional absolute path of a file written earlier with 'saveFile'; the reply then lists the F-blocks whose signature changed, was added or removed")] string compareFile = "")

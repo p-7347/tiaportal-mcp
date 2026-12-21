@@ -658,7 +658,7 @@ Use the CompileSoftware tool with these parameters:
 
 Common parameter values:
 - softwarePath: defines the path in the project structure to the software
-- blockPath: path of the block below 'Program blocks', e.g. '009_Servo/FB_PitchHome_Inch'
+- blockPath: path of the block below 'Program blocks', e.g. 'Motion/FB_AxisHome'
 - password: the password to access administration, default: no password
 
 Use the CompileCodeBlock tool with these parameters:
@@ -922,11 +922,11 @@ Use the EditBlockNetwork tool with these parameters:
         [McpServerPrompt(Name = "CopyNetwork"), Description("Copy one network into another block with names replaced")]
         public static string CopyNetwork(string softwarePath, string sourceBlockPath, string sourceNetworkIndex, string targetBlockPath, string networkIndex, string action = "", string renames = "", string addStatics = "", string title = "", string previewFile = "")
         {
-            return $@"Copy one network from a block into another block with names replaced, e.g. a G2U5 network rolled out to G2U6. Compile the target block afterwards.
+            return $@"Copy one network from a block into another block with names replaced, e.g. a Station1 network rolled out to Station2. Compile the target block afterwards.
 
 Common parameter values:
 - sourceNetworkIndex, networkIndex: 0-based (network 1 in TIA is 0)
-- renames: JSON object of literal text replacements, e.g. '{{""G2U5"":""G2U6""}}'{OptionalParameter("action", action)}{OptionalParameter("renames", renames)}{OptionalParameter("addStatics", addStatics)}{OptionalParameter("title", title)}{OptionalParameter("previewFile", previewFile)}
+- renames: JSON object of literal text replacements, e.g. '{{""Station1"":""Station2""}}'{OptionalParameter("action", action)}{OptionalParameter("renames", renames)}{OptionalParameter("addStatics", addStatics)}{OptionalParameter("title", title)}{OptionalParameter("previewFile", previewFile)}
 
 Use the CopyNetwork tool with these parameters:
 - softwarePath: {softwarePath}
@@ -1001,7 +1001,7 @@ Use the GetHmiObject tool with these parameters:
 
 Common parameter values:
 - softwarePath: the HMI device item, e.g. 'HMI_1/HMI_RT_1'
-- tag: e.g. 'SM_HMIData.SwLamp_S[10].Origin_Sw', or a DB name to find all its members
+- tag: e.g. 'HmiData.Buttons[10].Home_Sw', or a DB name to find all its members
 - If the reply says the time budget was used up, call again with the same arguments; each call continues where the last stopped
 
 Use the GetHmiTagUsage tool with these parameters:
@@ -2067,7 +2067,7 @@ Use the DisconnectPlcDirect tool (it takes no parameters).";
             return $@"Browse the symbolic tags exposed by the directly-connected CPU (requires ConnectPlcDirect first).
 
 Common parameter values:
-- regexName: a case-insensitive regex to filter tag names, e.g. 'MainAssy' - pass one rather than browsing unfiltered, a real project can expose hundreds of thousands of tags
+- regexName: a case-insensitive regex to filter tag names, e.g. 'MachineDb' - pass one rather than browsing unfiltered, a real project can expose hundreds of thousands of tags
 
 Use the BrowsePlcTagsDirect tool with these parameters:{OptionalParameter("regexName", regexName)}";
         }
@@ -2078,7 +2078,7 @@ Use the BrowsePlcTagsDirect tool with these parameters:{OptionalParameter("regex
             return $@"Read current live values straight off the directly-connected CPU (requires ConnectPlcDirect first).
 
 Common parameter values:
-- tagNames: a JSON array of symbolic tag names, e.g. [""MainAssy.Mode.Dry_Run"", ""MyGlobalDb.Counter""]
+- tagNames: a JSON array of symbolic tag names, e.g. [""MachineDb.Mode.Dry_Run"", ""MyGlobalDb.Counter""]
 
 Use the ReadPlcTagValuesDirect tool with these parameters:
 - tagNames: {tagNames}";
@@ -2107,7 +2107,7 @@ Use the TracePlcTagValuesDirect tool with these parameters:
             return $@"Write values straight onto the directly-connected CPU (requires ConnectPlcDirect first). PLCSIM ONLY - never pass confirm=true against anything that might be a real/production CPU.
 
 Common parameter values:
-- tagNames: a JSON array of symbolic tag names, same format as ReadPlcTagValuesDirect, e.g. [""MainAssy.Mode.Dry_Run""]
+- tagNames: a JSON array of symbolic tag names, same format as ReadPlcTagValuesDirect, e.g. [""MachineDb.Mode.Dry_Run""]
 - values: a JSON array of new values, same order/length as tagNames, e.g. [""true""]
 - confirm: must be true to actually write - false (default) only previews what would be written
 - confirmPlcSimOnly: must also be true - you are asserting the connected target is PLCSIM, never a real line
@@ -2415,7 +2415,7 @@ Common parameter values:
 - softwarePath: path of the WinCC Unified HMI software, e.g. 'HMI_1/HMI_RT_1'
 - screenName: name of the screen
 - name: name of the new faceplate container
-- faceplateType: faceplate type with version, e.g. 'V0.0.7\Servo_Faceplate_2'
+- faceplateType: faceplate type with version, e.g. 'V0.0.1\Axis_Faceplate'
 - left, top, width, height: optional position and size in pixels
 
 Use the CreateHmiFaceplate tool with these parameters:
@@ -2506,7 +2506,7 @@ Common parameter values:
 - softwarePath: path of the WinCC Unified HMI software, e.g. 'HMI_1/HMI_RT_1'
 - screenName: the screen to copy
 - newScreenName: name of the new screen
-- replace: optional 'from=>to' pairs separated by ';', e.g. 'Servo01=>Servo02;SM118=>SM119'
+- replace: optional 'from=>to' pairs separated by ';', e.g. 'Servo01=>Servo02;Axis01=>Axis02'
 - screenNumber: optional screen number of the new screen
 
 Use the CopyHmiScreen tool with these parameters:
@@ -2597,8 +2597,8 @@ Use the CompareExports tool with these parameters:
 
 Common parameter values:
 - path: the export folder
-- text: e.g. '""G2U1Assy"".PLC_Ins.Pitch', 'Step70' or a comment word
-- regexName: optional regular expression on the file path, e.g. 'G2U1'
+- text: e.g. '""Station1Assy"".Inputs.Position', 'Step70' or a comment word
+- regexName: optional regular expression on the file path, e.g. 'Station1'
 
 Use the SearchExports tool with these parameters:
 - path: {path}
@@ -2612,7 +2612,7 @@ Use the SearchExports tool with these parameters:
 
 Common parameter values:
 - softwarePath: defines the path in the project structure to the software
-- groupPath: optional block group, e.g. '005_Safety', to check only the safety folder
+- groupPath: optional block group, e.g. 'Safety', to check only the safety folder
 - saveFile / compareFile: save the signatures before a change, compare after it (and a compile) to list the changed F-blocks
 
 Use the GetSafetyInfo tool with these parameters:
@@ -2626,7 +2626,7 @@ Use the GetSafetyInfo tool with these parameters:
 
 Common parameter values:
 - softwarePath: defines the path in the project structure to the software
-- groupPath: optional block group, e.g. '009_Servo'
+- groupPath: optional block group, e.g. 'Motion'
 - saveFile / compareFile: absolute paths of a JSON file
 
 Use the GetBlockFingerprints tool with these parameters:

@@ -17,7 +17,7 @@ namespace TiaMcpServer.ModelContextProtocol
          Description("Use to check a PLC for timer, counter and FB instances that one block calls more than once (e.g. eight TONs on #\"Sensor Delay\"[0]): such calls share one state, so a TON never times out. Scans every code block on the server and returns only one line per suspect: 'block path | type instance xN | NW3 xN'; clean blocks are only counted. Repeats only in different IF/CASE branches, behind a LAD EN condition or with a reset call (Execute/IN := FALSE) are counted, not listed, unless includeBranches. Still suspects: check with GetBlockSource. Shares FindInCode's text cache; stops after about 40 s with 'nextStartAt'")]
         public static ResponseRepeatedInstanceCalls FindRepeatedInstanceCalls(
             [Description("softwarePath: PLC software, e.g. 'PLC_1'")] string softwarePath,
-            [Description("groupPath: optional block group, e.g. '102_GOP3_B-Conveyor'; empty scans every block")] string groupPath = "",
+            [Description("groupPath: optional block group, e.g. 'Conveyor'; empty scans every block")] string groupPath = "",
             [Description("regexName: optional regular expression on the block name, e.g. '_Input$'")] string regexName = "",
             [Description("maxResults: maximum number of suspect lines returned; the rest are counted in 'more' (default 50)")] int maxResults = 50,
             [Description("includeBranches: also list repeats whose calls are all in different IF/CASE branches, behind a LAD EN condition or reset calls (Execute/IN := FALSE), marked '(branches/EN/reset)' - usually intended (default false: only counted)")] bool includeBranches = false,
