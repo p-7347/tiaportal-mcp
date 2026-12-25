@@ -614,15 +614,16 @@ Use the GetDeviceInfo tool with these parameters:
         }
 
         [McpServerPrompt(Name = "GetDeviceItemInfo"), Description("Show details of one device item")]
-        public static string GetDeviceItemInfo(string deviceItemPath)
+        public static string GetDeviceItemInfo(string deviceItemPath, bool includeChannels = false)
         {
-            return $@"Get info from a device item from the current project/session.
+            return $@"Get info from a device item from the current project/session, optionally with its channels' parameters (e.g. fail-safe input settings).
 
 Common parameter values:
-- deviceItemPath: defines the path in the project structure to the device item
+- deviceItemPath: defines the path in the project structure to the device item, e.g. 'ET 200SP station_2/F-DI 8x24VDC HF_2' or 'IO_Station_2/F-DI 8x24VDC HF_2' as GetIoMap shows it
 
 Use the GetDeviceItemInfo tool with these parameters:
-- deviceItemPath: {deviceItemPath}";
+- deviceItemPath: {deviceItemPath}
+- includeChannels: {includeChannels}";
         }
 
         [McpServerPrompt(Name = "GetDevices"), Description("List the devices of the project or session")]
