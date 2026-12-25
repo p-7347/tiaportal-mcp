@@ -66,7 +66,7 @@ namespace TiaMcpServer.ModelContextProtocol
             {
                 var attachedId = Portal.AttachPortalWithin(portalId, out _);
 
-                // fills the code search cache in the background (see Portal.CacheWarmup.cs)
+                // fills the code search cache in the background when --cache-warmup is on (see Portal.CacheWarmup.cs)
                 Portal.StartCacheWarmup(attachedId);
 
                 return new ResponseConnect

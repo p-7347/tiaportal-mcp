@@ -26,15 +26,16 @@ namespace TiaMcpServer.Siemens
     //
     // Stops for good on: Disconnect, another project opened, TIA Portal refusing exports because
     // the PLC is online (status says so; GoOffline starts it again). The server option
-    // '--no-cache-warmup' turns it off. GetState shows its status.
+    // Off by default (since 2026-12-25); the server option '--cache-warmup' turns it on
+    // ('--no-cache-warmup' still turns it off and wins). GetState shows its status.
     //
     // Callers: McpServer.Connect, OpenTiaProject, GoOffline; McpServer.GetState for the status.
     // Affected API: additive - GetState gets a 'cacheWarmup' field. File I/O: the existing cache
     // folder %TEMP%\TiaMcpServerCache\search.
     public partial class Portal
     {
-        /// <summary>Off with the server option '--no-cache-warmup'.</summary>
-        public static bool CacheWarmupEnabled { get; set; } = true;
+        /// <summary>On only with the server option '--cache-warmup' (and without '--no-cache-warmup').</summary>
+        public static bool CacheWarmupEnabled { get; set; } = false;
 
         private static readonly TimeSpan WarmupQuietTime = TimeSpan.FromSeconds(2);
         private static readonly TimeSpan WarmupPoll = TimeSpan.FromMilliseconds(250);
@@ -85,7 +86,7 @@ namespace TiaMcpServer.Siemens
         {
             if (!CacheWarmupEnabled)
             {
-                return "off (server option --no-cache-warmup)";
+                return "off (default; start the server with --cache-warmup to turn it on)";
             }
 
             if (portalId is not int id || !_warmups.TryGetValue(id, out var run))

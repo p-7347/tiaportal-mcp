@@ -52,7 +52,8 @@ namespace TiaMcpServer
             // Before the host registers its tool types: Apply reads the presets.
             ToolDefaults.Configure(options);
             ToolFilter.Configure(options.Tools);
-            TiaMcpServer.Siemens.Portal.CacheWarmupEnabled = !options.NoCacheWarmup;
+            // off by default since 2026-12-25 (owner's call after field use); '--cache-warmup' turns it on
+            TiaMcpServer.Siemens.Portal.CacheWarmupEnabled = options.CacheWarmup && !options.NoCacheWarmup;
 
             // '--doctor' only reports the environment - it must run before the user group gate below,
             // because a missing group membership is one of the things it is meant to diagnose.
