@@ -614,7 +614,7 @@ Use the GetDeviceInfo tool with these parameters:
         }
 
         [McpServerPrompt(Name = "GetDeviceItemInfo"), Description("Show details of one device item")]
-        public static string GetDeviceItemInfo(string deviceItemPath, bool includeChannels = false)
+        public static string GetDeviceItemInfo(string deviceItemPath, bool includeChannels = false, string attributeNames = "")
         {
             return $@"Get info from a device item from the current project/session, optionally with its channels' parameters (e.g. fail-safe input settings).
 
@@ -623,7 +623,7 @@ Common parameter values:
 
 Use the GetDeviceItemInfo tool with these parameters:
 - deviceItemPath: {deviceItemPath}
-- includeChannels: {includeChannels}";
+- includeChannels: {includeChannels}{OptionalParameter("attributeNames", attributeNames)}";
         }
 
         [McpServerPrompt(Name = "GetDevices"), Description("List the devices of the project or session")]
