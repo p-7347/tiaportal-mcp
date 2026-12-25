@@ -51,10 +51,11 @@ namespace TiaMcpServer.ModelContextProtocol
             }
         }
 
-        [McpServerTool(Name = "GetDeviceItemInfo", Title = "Get device item info", ReadOnly = true, OpenWorld = false), Description("Show name, description and attributes of one device item in the current project or session. With includeChannels also each channel's parameters, e.g. fail-safe input settings (Failsafe_SensorEvaluation 1oo1/1oo2, discrepancy time, sensor supply)")]
+        [McpServerTool(Name = "GetDeviceItemInfo", Title = "Get device item info", ReadOnly = true, OpenWorld = false), Description("Show name, description and attributes of one device item in the current project or session. With includeChannels also each channel's parameters, e.g. fail-safe input settings (Failsafe_SensorEvaluation 1oo1/1oo2, discrepancy time, sensor supply), and the module's fail-safe parameters (F-addresses, F-monitoring time, short-circuit test). attributeNames reads any other parameter by its Openness name (Siemens' 'Openness Hardware parameters' list)")]
         public static ResponseDeviceItemInfo GetDeviceItemInfo(
             [Description("deviceItemPath: defines the path in the project structure to the device item, e.g. 'PLC_1/PROFINET interface_1', 'ET 200SP station_2/F-DI 8x24VDC HF_2' or the station/module as GetIoMap shows it, 'IO_Station_2/F-DI 8x24VDC HF_2'")] string deviceItemPath,
-            [Description("includeChannels: also list the channels of the item and its submodules with their attributes, e.g. true; default false")] bool includeChannels = false)
+            [Description("includeChannels: also list the channels of the item and its submodules with their attributes, e.g. true; default false")] bool includeChannels = false,
+            [Description("attributeNames: optional comma-separated attribute names to read by name on the item (or its submodules) and, with includeChannels, on each channel, for parameters Openness does not list, e.g. 'Failsafe_FSourceAddress,Failsafe_FMonitoringtime'")] string attributeNames = "")
         {
             try
             {
@@ -63,7 +64,21 @@ namespace TiaMcpServer.ModelContextProtocol
                 if (deviceItem is not null)
                 {
                     var attributes = Helper.GetAttributeList(deviceItem);
-                    var channels = includeChannels ? ChannelInfos(deviceItem) : null;
+                    var extraNames = (attributeNames ?? "")
+                        .Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries)
+                        .Select(n => n.Trim())
+                        .Where(n => n.Length > 0)
+                        .Distinct(StringComparer.Ordinal)
+                        .ToList();
+
+                    if (includeChannels)
+                    {
+                        AddNamedAttributes(deviceItem, attributes, KnownModuleAttributes, reportMissing: false);
+                    }
+
+                    AddNamedAttributes(deviceItem, attributes, extraNames, reportMissing: true);
+
+                    var channels = includeChannels ? ChannelInfos(deviceItem, extraNames) : null;
 
                     return new ResponseDeviceItemInfo
                     {
@@ -111,7 +126,102 @@ namespace TiaMcpServer.ModelContextProtocol
             "Failsafe_MonitoringWindow"
         };
 
-        private static List<DeviceItemChannel> ChannelInfos(global::Siemens.Engineering.HW.DeviceItem deviceItem)
+        // Module-level fail-safe parameters (same source); dynamic, so read by name with includeChannels.
+        private static readonly string[] KnownModuleAttributes = new[]
+        {
+            "Failsafe_FSourceAddress",
+            "Failsafe_FDestinationAddress",
+            "Failsafe_FMonitoringtime",
+            "Failsafe_ManualAssignmentFMonitoringtime",
+            "Failsafe_FIODBNumber",
+            "Failsafe_FIODBName",
+            "Failsafe_ManualAssignmentFIODBNumber",
+            "Failsafe_FParVersion",
+            "Failsafe_FCRCSeed",
+            "Failsafe_FPassivation",
+            "Failsafe_FParameterSignatureWithAddresses",
+            "Failsafe_FParameterSignatureWithoutAddresses",
+            "Failsafe_BehaviorAfterChannelFault",
+            "Failsafe_ReintegrationAfterChannelFault"
+        }
+        .Concat(Enumerable.Range(0, 8).SelectMany(i => new[]
+        {
+            $"Failsafe_ShortCircuitTest_{i}",
+            $"Failsafe_TimeForShortCircuitTest_{i}",
+            $"Failsafe_StartupTimeOfSensorAfterShortCircuitTest_{i}"
+        }))
+        .ToArray();
+
+        /// <summary>
+        /// Reads each name not already in the list on the item, else on its first submodule that has
+        /// it (S7-1500/ET 200SP keep some parameters on the submodule of the same name). Names that
+        /// no one has are added with an error only when <paramref name="reportMissing"/>.
+        /// </summary>
+        private static void AddNamedAttributes(global::Siemens.Engineering.HW.DeviceItem deviceItem, List<Attribute> attributes, IEnumerable<string> names, bool reportMissing)
+        {
+            var listed = new HashSet<string>(attributes.Select(a => a.Name ?? ""), StringComparer.Ordinal);
+            List<global::Siemens.Engineering.HW.DeviceItem>? children = null;
+
+            foreach (var name in names.Where(n => !listed.Contains(n)))
+            {
+                if (TryReadAttribute(deviceItem, name, out var value))
+                {
+                    attributes.Add(new Attribute { Name = name, Value = value, AccessMode = "Read" });
+                    listed.Add(name);
+                    continue;
+                }
+
+                if (children == null)
+                {
+                    children = new List<global::Siemens.Engineering.HW.DeviceItem>();
+                    try
+                    {
+                        children.AddRange(deviceItem.DeviceItems);
+                    }
+                    catch
+                    {
+                        // no sub-items
+                    }
+                }
+
+                var found = false;
+                foreach (var child in children)
+                {
+                    if (TryReadAttribute(child, name, out value))
+                    {
+                        attributes.Add(new Attribute { Name = name, Value = value, AccessMode = $"Read (submodule '{child.Name}')" });
+                        found = true;
+                        break;
+                    }
+                }
+
+                if (found)
+                {
+                    listed.Add(name);
+                }
+                else if (reportMissing)
+                {
+                    attributes.Add(new Attribute { Name = name, Error = "not an attribute of this item or its submodules" });
+                    listed.Add(name);
+                }
+            }
+        }
+
+        private static bool TryReadAttribute(global::Siemens.Engineering.IEngineeringObject obj, string name, out object? value)
+        {
+            try
+            {
+                value = Helper.SanitizeAttributeValue(obj.GetAttribute(name));
+                return true;
+            }
+            catch
+            {
+                value = null;
+                return false;
+            }
+        }
+
+        private static List<DeviceItemChannel> ChannelInfos(global::Siemens.Engineering.HW.DeviceItem deviceItem, IReadOnlyCollection<string> extraNames)
         {
             var list = new List<DeviceItemChannel>();
 
@@ -120,16 +230,12 @@ namespace TiaMcpServer.ModelContextProtocol
                 var attributes = Helper.GetAttributeList(channel);
                 var listed = new HashSet<string>(attributes.Select(a => a.Name ?? ""), StringComparer.Ordinal);
 
-                foreach (var name in KnownChannelAttributes.Where(n => !listed.Contains(n)))
+                foreach (var name in KnownChannelAttributes.Concat(extraNames).Distinct(StringComparer.Ordinal).Where(n => !listed.Contains(n)))
                 {
-                    try
+                    // only names this channel has are added
+                    if (TryReadAttribute(channel, name, out var value))
                     {
-                        var value = channel.GetAttribute(name);
-                        attributes.Add(new Attribute { Name = name, Value = Helper.SanitizeAttributeValue(value), AccessMode = "Read" });
-                    }
-                    catch
-                    {
-                        // not a parameter of this channel
+                        attributes.Add(new Attribute { Name = name, Value = value, AccessMode = "Read" });
                     }
                 }
 
