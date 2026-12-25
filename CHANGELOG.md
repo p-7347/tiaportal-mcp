@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed (cache warm-up off by default, owner's call 2026-12-25)
+
+- The background warm-up of the code search cache after `Connect` is now off by default: in field use it kept TIA Portal exporting objects one by one for 20+ minutes after every Connect, which looked like something was wrong. New server option `--cache-warmup` turns it on; `--no-cache-warmup` still works and wins. `GetState` `cacheWarmup` says how to turn it on. `FindInCode` still fills and uses the disk cache on its own calls.
+
 ### Changed (smaller replies, approved 2026-12-16)
 
 - `GetBlocks`, `GetBlockInterface`, `GetTags` and `GetHmiTags` reply in a compact form by default and return at most 300 items per call with `totalCount` and a note on the next `offset`. Compact leaves out fields that repeat another field or hold their usual value (e.g. a DB member's `ExternalAccessible` True, `Snapshot`/`DefaultValue` equal to `StartValue`, a block's `name` already at the end of its `path`, an HMI tag's `accessMode` SymbolicAccess). New optional argument `detail`: `full` gives every field as before; `limit` 0 returns everything as before. Measured on a large PLC: `GetTags` 955k characters (refused by the client) -> 300 tags per page at about 110 characters each; `GetBlockInterface` of a 308-member DB 93k -> 37k; `GetBlocks` 219k -> about 45k per 300-block page.
