@@ -51,9 +51,10 @@ namespace TiaMcpServer.ModelContextProtocol
             }
         }
 
-        [McpServerTool(Name = "GetDeviceItemInfo", Title = "Get device item info", ReadOnly = true, OpenWorld = false), Description("Show name, description and attributes of one device item in the current project or session")]
+        [McpServerTool(Name = "GetDeviceItemInfo", Title = "Get device item info", ReadOnly = true, OpenWorld = false), Description("Show name, description and attributes of one device item in the current project or session. With includeChannels also each channel's parameters, e.g. fail-safe input settings (Failsafe_SensorEvaluation 1oo1/1oo2, discrepancy time, sensor supply)")]
         public static ResponseDeviceItemInfo GetDeviceItemInfo(
-            [Description("deviceItemPath: defines the path in the project structure to the device item")] string deviceItemPath)
+            [Description("deviceItemPath: defines the path in the project structure to the device item, e.g. 'PLC_1/PROFINET interface_1', 'ET 200SP station_2/F-DI 8x24VDC HF_2' or the station/module as GetIoMap shows it, 'IO_Station_2/F-DI 8x24VDC HF_2'")] string deviceItemPath,
+            [Description("includeChannels: also list the channels of the item and its submodules with their attributes, e.g. true; default false")] bool includeChannels = false)
         {
             try
             {
@@ -62,12 +63,15 @@ namespace TiaMcpServer.ModelContextProtocol
                 if (deviceItem is not null)
                 {
                     var attributes = Helper.GetAttributeList(deviceItem);
+                    var channels = includeChannels ? ChannelInfos(deviceItem) : null;
 
                     return new ResponseDeviceItemInfo
                     {
-                        Message = $"Device item info retrieved from '{deviceItemPath}'",
+                        Message = $"Device item info retrieved from '{deviceItemPath}'" +
+                                  (channels != null ? $", {channels.Count} channel(s)" : ""),
                         Name = deviceItem.Name,
                         Attributes = attributes,
+                        Channels = channels,
                         Description = deviceItem.ToString(),
                         Meta = new JsonObject
                         {
@@ -85,6 +89,67 @@ namespace TiaMcpServer.ModelContextProtocol
             {
                 throw new McpException($"Unexpected error retrieving device item info from '{deviceItemPath}': {ex.Message}", ex);
             }
+        }
+
+        // Channel parameters of fail-safe modules are dynamic attributes; read these by name when
+        // GetAttributeInfos does not list them (names from Siemens' 'TIA Portal Openness Hardware
+        // parameters' list for ET 200SP F-DI). Only names that read without error are added.
+        private static readonly string[] KnownChannelAttributes =
+        {
+            "Failsafe_Activated",
+            "Failsafe_SensorEvaluation",
+            "Failsafe_SensorSupply",
+            "Failsafe_InputDelay",
+            "Failsafe_DiscrepancyBehavior",
+            "Failsafe_DiscrepancyTime",
+            "Failsafe_DiscrepancyTimeUnlimited",
+            "Failsafe_DiscrepancyMonitoring",
+            "Failsafe_ReintegrationAfterDiscrepancyError",
+            "Failsafe_ChannelFailureAcknowledge",
+            "Failsafe_ChatterMonitoring",
+            "Failsafe_NumberOfSignalChanges",
+            "Failsafe_MonitoringWindow"
+        };
+
+        private static List<DeviceItemChannel> ChannelInfos(global::Siemens.Engineering.HW.DeviceItem deviceItem)
+        {
+            var list = new List<DeviceItemChannel>();
+
+            foreach (var (owner, channel) in Portal.GetDeviceItemChannels(deviceItem))
+            {
+                var attributes = Helper.GetAttributeList(channel);
+                var listed = new HashSet<string>(attributes.Select(a => a.Name ?? ""), StringComparer.Ordinal);
+
+                foreach (var name in KnownChannelAttributes.Where(n => !listed.Contains(n)))
+                {
+                    try
+                    {
+                        var value = channel.GetAttribute(name);
+                        attributes.Add(new Attribute { Name = name, Value = Helper.SanitizeAttributeValue(value), AccessMode = "Read" });
+                    }
+                    catch
+                    {
+                        // not a parameter of this channel
+                    }
+                }
+
+                string? type = null, ioType = null;
+                int? number = null;
+                try { number = channel.Number; } catch { }
+                try { type = channel.Type.ToString(); } catch { }
+                try { ioType = channel.IoType.ToString(); } catch { }
+
+                list.Add(new DeviceItemChannel
+                {
+                    Owner = owner,
+                    Number = number,
+                    Type = type,
+                    IoType = ioType,
+                    Attributes = attributes
+                });
+            }
+
+            return list;
         }
 
         [McpServerTool(Name = "GetDevices", Title = "Get devices", ReadOnly = true, OpenWorld = false), Description("List all devices of the current project or session")]
