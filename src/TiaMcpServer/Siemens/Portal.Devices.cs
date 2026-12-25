@@ -87,8 +87,10 @@ namespace TiaMcpServer.Siemens
                 return null;
             }
 
-            // Retrieve the device by its path
-            return GetDeviceItemByPath(deviceItemPath);
+            // Retrieve the device by its path; if the plain lookup (device + first-level item)
+            // misses, walk deeper: devices in 'Ungrouped devices', modules below a rack or head,
+            // and station head names as shown by GetIoMap (e.g. 'IO_Station_2/F-DI 8x24VDC HF_2').
+            return GetDeviceItemByPath(deviceItemPath) ?? FindDeviceItemDeep(deviceItemPath);
 
         }
 

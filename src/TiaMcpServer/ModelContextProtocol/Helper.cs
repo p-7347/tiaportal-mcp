@@ -95,7 +95,7 @@ namespace TiaMcpServer.ModelContextProtocol
         // broke GetSubnets on a real project (an attribute value no device's attributes happened
         // to hit). Only widen this allow-list for types verified to serialize safely - everything
         // else degrades to its string form rather than risking the same failure elsewhere.
-        private static object? SanitizeAttributeValue(object? value)
+        internal static object? SanitizeAttributeValue(object? value)
         {
             switch (value)
             {

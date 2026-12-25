@@ -26,6 +26,19 @@ namespace TiaMcpServer.ModelContextProtocol
     {
         public string? Name { get; set; }
         public string? Description { get; set; }
+
+        /// <summary>Only with includeChannels: the channels of the item and its submodules.</summary>
+        public List<DeviceItemChannel>? Channels { get; set; }
+    }
+
+    public class DeviceItemChannel
+    {
+        /// <summary>Name of the device item that owns the channel (the item itself or a submodule).</summary>
+        public string? Owner { get; set; }
+        public int? Number { get; set; }
+        public string? Type { get; set; }
+        public string? IoType { get; set; }
+        public List<Attribute>? Attributes { get; set; }
     }
 
     public class ResponseBlockInfo : ResponseAttributes
