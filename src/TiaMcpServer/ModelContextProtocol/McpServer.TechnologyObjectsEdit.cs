@@ -89,8 +89,10 @@ namespace TiaMcpServer.ModelContextProtocol
                     }).ToList(),
                     Backups = result.Backups.Count > 0 ? result.Backups.ToList() : null,
                     BackupWarnings = result.BackupWarnings.Count > 0 ? result.BackupWarnings.ToList() : null,
-                    Message = $"{result.Changes.Count} parameter value(s) written on {objects} technology object(s); each object was exported to the backup folder first. Compile and download for the PLC to use them. " +
-                              actor + SaveHint,
+                    Message = $"{result.Changes.Count} parameter value(s) written on {objects} technology object(s). Compile and download for the PLC to use them. " +
+                              actor + SaveHint +
+                              (result.Backups.Count > 0 ? $" {result.Backups.Count} object(s) exported to the backup folder first ('backups')." : string.Empty) +
+                              (result.BackupWarnings.Count > 0 ? $" {result.BackupWarnings.Count} object(s) not backed up ('backupWarnings'), e.g. not compiled yet." : string.Empty),
                     Meta = OkMeta()
                 };
             });

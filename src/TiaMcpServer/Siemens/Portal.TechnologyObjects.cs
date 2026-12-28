@@ -75,6 +75,7 @@ namespace TiaMcpServer.Siemens
                     if (includeConnections)
                     {
                         result.Connections = ReadConnections(match.Object);
+                        FillModulesFromAddresses(softwarePath, result.Connections);
                     }
 
                     var regex = string.IsNullOrEmpty(regexName) ? null : new Regex(regexName, RegexOptions.IgnoreCase);

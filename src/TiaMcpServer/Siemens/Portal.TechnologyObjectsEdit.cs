@@ -1,5 +1,7 @@
 using Siemens.Engineering;
 using Siemens.Engineering.HW;
+using Siemens.Engineering.HW.Features;
+using Siemens.Engineering.MC.Drives;
 using Siemens.Engineering.SW;
 using Siemens.Engineering.SW.Tags;
 using Siemens.Engineering.SW.TechnologicalObjects;
@@ -137,6 +139,124 @@ namespace TiaMcpServer.Siemens
             }
 
             return result;
+        }
+
+        // A drive connected through a PROFIdrive telegram has no module on the interface, only raw
+        // addresses. The address registered with the CPU at that start byte belongs to the telegram,
+        // whose parents name the drive ("SINAMICS S_18/..."). Built once per PLC, kept 10 minutes.
+        private static readonly object DriveAddressLock = new object();
+        private static readonly Dictionary<string, (DateTime At, Dictionary<string, string> Map)> DriveAddressCache =
+            new Dictionary<string, (DateTime At, Dictionary<string, string> Map)>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>Fills 'Module' of connected interfaces that only have addresses (telegram connections).</summary>
+        private void FillModulesFromAddresses(string softwarePath, TechnologyObjectConnections connections)
+        {
+            var missing = connections.Interfaces
+                .Where(i => i.IsConnected == true && i.Module == null && i.InputModule == null && i.InputAddress != null)
+                .ToList();
+            if (missing.Count == 0)
+            {
+                return;
+            }
+
+            Dictionary<string, string> map;
+            try
+            {
+                map = InputAddressOwners(softwarePath);
+            }
+            catch (Exception ex)
+            {
+                connections.Notes.Add($"Drive names not resolved from the addresses: {Operation.DescribeChain(ex)}");
+                return;
+            }
+
+            foreach (var item in missing)
+            {
+                if (map.TryGetValue(item.InputAddress!, out var label))
+                {
+                    item.Module = label;
+                }
+            }
+        }
+
+        private Dictionary<string, string> InputAddressOwners(string softwarePath)
+        {
+            lock (DriveAddressLock)
+            {
+                if (DriveAddressCache.TryGetValue(softwarePath, out var cached) && DateTime.UtcNow - cached.At < TimeSpan.FromMinutes(10))
+                {
+                    return cached.Map;
+                }
+            }
+
+            var container = RequireSoftwareContainer(softwarePath);
+            var cpu = container.Parent as DeviceItem
+                ?? throw new PortalException(PortalErrorCode.NotFound, $"The device item of '{softwarePath}' was not found.");
+            var controller = FindAddressController(cpu)
+                ?? throw new PortalException(PortalErrorCode.NotFound, $"'{softwarePath}' has no address controller.");
+
+            var map = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (Address address in controller.RegisteredAddresses)
+            {
+                int start;
+                try
+                {
+                    if (address.IoType != AddressIoType.Input)
+                    {
+                        continue;
+                    }
+
+                    start = address.StartAddress;
+                }
+                catch (Exception)
+                {
+                    continue;
+                }
+
+                var key = $"%I{start}.0";
+                if (start >= 0 && !map.ContainsKey(key))
+                {
+                    map[key] = AddressOwnerLabel(address.Parent);
+                }
+            }
+
+            lock (DriveAddressLock)
+            {
+                DriveAddressCache[softwarePath] = (DateTime.UtcNow, map);
+            }
+
+            return map;
+        }
+
+        /// <summary>"SINAMICS S_18/SINAMICS S200 PN/... (telegram 105)" for the owner of a registered address.</summary>
+        private static string AddressOwnerLabel(IEngineeringObject? owner)
+        {
+            string? telegram = null;
+            if (owner is Telegram t)
+            {
+                telegram = Try(() => t.TelegramNumber.ToString());
+            }
+
+            var names = new List<string>();
+            for (var current = owner; current != null && names.Count < 8; current = Try(() => current.Parent))
+            {
+                if (!(current is Telegram))
+                {
+                    var name = Try(() => current.GetAttribute("Name") as string);
+                    if (!string.IsNullOrEmpty(name) && (names.Count == 0 || names[0] != name))
+                    {
+                        names.Insert(0, name!);
+                    }
+                }
+
+                if (current is Device)
+                {
+                    break;
+                }
+            }
+
+            var label = names.Count == 0 ? "?" : string.Join("/", names);
+            return telegram != null ? $"{label} (telegram {telegram})" : label;
         }
 
         private static List<string>? ReadAssociation(Func<TechnologicalInstanceDBAssociation> get, List<string> notes, string what)
