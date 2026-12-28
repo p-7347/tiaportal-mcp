@@ -165,7 +165,7 @@ namespace TiaMcpServer.ModelContextProtocol
 
         [WriteTool]
         [McpServerTool(Name = "DeleteTechnologyObject", Title = "Delete technology object", Destructive = true, Idempotent = false, OpenWorld = false),
-         Description("Use to remove a technology object (axis, encoder, cam, ...) from a PLC. It is exported to the backup folder first; synchronous axes that used it as leading value are listed. Program blocks that call it are not changed and will not compile until fixed")]
+         Description("Use to remove a technology object (axis, encoder, cam, ...) from a PLC. It is exported to the backup folder first; synchronous axes that used it as leading value are disconnected from it first (TIA would leave a broken link) and listed. Program blocks that call it are not changed and will not compile until fixed")]
         public static ResponseTechnologyObjectDeleted DeleteTechnologyObject(
             [Description("softwarePath: PLC software, e.g. 'PLC_1'")] string softwarePath,
             [Description("objectPath: name or group path of the technology object, as listed by 'GetTechnologyObjects'")] string objectPath)
@@ -180,7 +180,7 @@ namespace TiaMcpServer.ModelContextProtocol
                     Backup = result.Backup.Path,
                     BackupWarning = result.Backup.Warning,
                     Message = $"Technology object '{result.Object.Path}' ({result.Object.Type}) deleted" +
-                              (result.WasLeadingFor.Count > 0 ? $"; it was the leading value of {string.Join(", ", result.WasLeadingFor)}" : string.Empty) +
+                              (result.WasLeadingFor.Count > 0 ? $"; it was first disconnected as leading value from {string.Join(", ", result.WasLeadingFor)}" : string.Empty) +
                               $". {SaveHint}{BackupNote(result.Backup)}",
                     Meta = OkMeta()
                 };

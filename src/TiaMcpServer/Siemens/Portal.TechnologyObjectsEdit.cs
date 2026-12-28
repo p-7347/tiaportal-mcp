@@ -659,7 +659,7 @@ namespace TiaMcpServer.Siemens
             public TechnologyObjectInfo Object { get; set; } = new TechnologyObjectInfo();
             public BackupResult Backup { get; set; } = new BackupResult();
 
-            /// <summary>Synchronous axes that had this object as leading value.</summary>
+            /// <summary>Synchronous axes that had this object as leading value; it was disconnected from them first.</summary>
             public List<string> WasLeadingFor { get; } = new List<string>();
         }
 
@@ -685,11 +685,30 @@ namespace TiaMcpServer.Siemens
                             continue;
                         }
 
-                        var notes = new List<string>();
-                        var all = (ReadAssociation(() => master.SetPointCoupling, notes, string.Empty) ?? new List<string>())
-                            .Concat(ReadAssociation(() => master.ActualValueCoupling, notes, string.Empty) ?? new List<string>())
-                            .Concat(ReadAssociation(() => master.DelayedCoupling, notes, string.Empty) ?? new List<string>());
-                        if (all.Any(n => string.Equals(n, match.Object.Name, StringComparison.OrdinalIgnoreCase)))
+                        // Disconnect it first: TIA does not remove the link when the leading axis is
+                        // deleted and leaves a broken (red) entry in the synchronous axis' interconnections.
+                        var removed = false;
+                        foreach (var get in new Func<TechnologicalInstanceDBAssociation>[] { () => master.SetPointCoupling, () => master.ActualValueCoupling, () => master.DelayedCoupling })
+                        {
+                            var association = Try(get);
+                            if (association == null || !Try(() => association.Contains(match.Object)))
+                            {
+                                continue;
+                            }
+
+                            try
+                            {
+                                association.Remove(match.Object);
+                                removed = true;
+                            }
+                            catch (Exception ex)
+                            {
+                                throw new PortalException(PortalErrorCode.InvalidParams,
+                                    $"Could not disconnect '{match.Path}' from synchronous axis '{other.Path}' before deleting it; nothing deleted: {Operation.DescribeChain(ex)}", null, ex);
+                            }
+                        }
+
+                        if (removed)
                         {
                             result.WasLeadingFor.Add(other.Path);
                         }
