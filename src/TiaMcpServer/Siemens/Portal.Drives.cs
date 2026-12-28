@@ -156,6 +156,18 @@ namespace TiaMcpServer.Siemens
                             continue;
                         }
 
+                        // An array parameter's own entry ("p1082") holds no value; its elements ("p1082[0]") do.
+                        if (values.All(v => v == null) && names.Any(n => n.StartsWith(names[row] + "[", StringComparison.OrdinalIgnoreCase)))
+                        {
+                            result.Compared--;
+                            if (same)
+                            {
+                                result.Same--;
+                            }
+
+                            continue;
+                        }
+
                         var entry = new DriveParameterRow { Name = names[row] };
                         if (meta.TryGetValue(names[row], out var info))
                         {
