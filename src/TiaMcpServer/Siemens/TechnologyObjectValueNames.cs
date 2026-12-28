@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.RegularExpressions;
 
 namespace TiaMcpServer.Siemens
@@ -19,17 +20,8 @@ namespace TiaMcpServer.Siemens
         /// <summary>The meaning of 'value' for parameter 'name' of an axis, or null when unknown.</summary>
         public static string? Describe(string? objectType, string name, string? value)
         {
-            if (value == null || objectType == null || objectType.IndexOf("Axis", StringComparison.OrdinalIgnoreCase) < 0)
-            {
-                return null;
-            }
-
-            // "Sensor[2].Interface[5].EnableLeading" -> "Sensor[1..4].Interface[1..32].EnableLeading"
-            // Some parameters carry a leading '_' in Openness, e.g. "_Units.LengthUnit".
-            var counter = 0;
-            var key = Index.Replace(name.TrimStart('_'), _ => counter++ == 0 && name.TrimStart('_').StartsWith("Sensor[", StringComparison.Ordinal) ? "[1..4]" : "[1..32]");
-
-            if (!Names.TryGetValue(key, out var values))
+            var values = Lookup(objectType, name);
+            if (value == null || values == null)
             {
                 return null;
             }
@@ -39,6 +31,55 @@ namespace TiaMcpServer.Siemens
                 : value;
 
             return values.TryGetValue(code, out var text) ? text : null;
+        }
+
+        /// <summary>
+        /// The code for a meaning, e.g. "Negative direction" -> "true" for Homing.ApproachDirection:
+        /// an exact (case-insensitive) match, else the only meaning that starts with the text. Null when none.
+        /// </summary>
+        public static string? CodeFor(string? objectType, string name, string text)
+        {
+            var values = Lookup(objectType, name);
+            var wanted = (text ?? string.Empty).Trim();
+            if (values == null || wanted.Length == 0)
+            {
+                return null;
+            }
+
+            var exact = values.Where(v => string.Equals(v.Value, wanted, StringComparison.OrdinalIgnoreCase)).Select(v => v.Key).Distinct().ToList();
+            var hits = exact.Count > 0
+                ? exact
+                : values.Where(v => v.Value.StartsWith(wanted, StringComparison.OrdinalIgnoreCase)).Select(v => v.Key).Distinct().ToList();
+
+            if (hits.Count != 1)
+            {
+                return null;
+            }
+
+            return hits[0] == "TRUE" ? "true" : hits[0] == "FALSE" ? "false" : hits[0];
+        }
+
+        /// <summary>The coded values of a parameter as "0 = ..., 1 = ..."; null when unknown.</summary>
+        public static string? Allowed(string? objectType, string name)
+        {
+            var values = Lookup(objectType, name);
+            return values == null ? null : string.Join(", ", values.Select(v => $"{v.Key.ToLowerInvariant()} = {v.Value}"));
+        }
+
+        private static Dictionary<string, string>? Lookup(string? objectType, string name)
+        {
+            if (objectType == null || name == null || objectType.IndexOf("Axis", StringComparison.OrdinalIgnoreCase) < 0)
+            {
+                return null;
+            }
+
+            // "Sensor[2].Interface[5].EnableLeading" -> "Sensor[1..4].Interface[1..32].EnableLeading"
+            // Some parameters carry a leading '_' in Openness, e.g. "_Units.LengthUnit".
+            var counter = 0;
+            var trimmed = name.TrimStart('_');
+            var key = Index.Replace(trimmed, _ => counter++ == 0 && trimmed.StartsWith("Sensor[", StringComparison.Ordinal) ? "[1..4]" : "[1..32]");
+
+            return Names.TryGetValue(key, out var values) ? values : null;
         }
 
         private static readonly Dictionary<string, Dictionary<string, string>> Names = new Dictionary<string, Dictionary<string, string>>(StringComparer.Ordinal)

@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+### Added (technology objects and synchronous axes, owner's OK 2026-12-28)
+
+- `CompareTechnologyObjects` (read-only, new tool): the same parameters of several technology objects side by side (`objectPaths` and/or `objectRegex`, parameter filter `regexName`), by default only the rows that differ, with `texts` for coded axis values. Parameter names come from the first object; the others are read by name, so a filtered compare of many axes stays inside the 40 s budget.
+- `GetTechnologyObjectParameters`: new optional argument `includeConnections` adds `connections`: the drive (actor), sensor, torque or encoder interface of an axis/encoder with connected yes/no, module or telegram, addresses, channel, tag or DB member (`AxisHardwareConnectionProvider`, `EncoderHardwareConnectionProvider`), and for a TO_SynchronousAxis its leading axes per coupling (`SynchronousAxisMasterValues`).
+- `SetTechnologyObjectParameters` (write, new tool): several parameters on one or many technology objects in one call (JSON `parameters`). Every object, name and value is checked before the first write; one bad entry changes nothing. Each object is exported to the backup folder first.
+- `SetTechnologyObjectLeadingAxis` (write, new tool): connect or disconnect a leading value of a TO_SynchronousAxis as setpoint, actual value (S7-1500T) or delayed coupling; backup first; reply lists the leading axes afterwards.
+- `CreateTechnologyObject` / `DeleteTechnologyObject` (write, new tools): create a technology object by type (e.g. `TO_SynchronousAxis`; empty `version` takes the one used in the PLC; missing groups are created) and delete one (backup first; lists synchronous axes that used it as leading value).
+- `SetTechnologyObjectParameter` (and the new bulk tool) also take the meaning of a coded axis value as `valueText` shows it, e.g. `Negative direction` for `Homing.ApproachDirection`; numbers and true/false still work. A wrong value lists the allowed ones. The technology object is exported to the backup folder before the change (message names the file).
+
+### Fixed
+
+- Technology object address parameters without a symbol showed the address twice, e.g. `%I7742.0 (%I7742.0)`; now `%I7742.0`.
+
 ### Changed (cache warm-up off by default, owner's call 2026-12-25)
 
 - The background warm-up of the code search cache after `Connect` is now off by default: in field use it kept TIA Portal exporting objects one by one for 20+ minutes after every Connect, which looked like something was wrong. New server option `--cache-warmup` turns it on; `--no-cache-warmup` still works and wins. `GetState` `cacheWarmup` says how to turn it on. `FindInCode` still fills and uses the disk cache on its own calls.

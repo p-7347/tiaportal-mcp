@@ -2716,7 +2716,7 @@ Use the GetTechnologyObjects tool with these parameters:
         }
 
         [McpServerPrompt(Name = "GetTechnologyObjectParameters"), Description("Read the parameters of a technology object, e.g. axis homing")]
-        public static string GetTechnologyObjectParameters(string softwarePath, string objectPath, string regexName = "", string maxParameters = "")
+        public static string GetTechnologyObjectParameters(string softwarePath, string objectPath, string regexName = "", string maxParameters = "", string includeConnections = "")
         {
             return $@"Read the configuration parameters of one technology object, e.g. the homing, limit switch, encoder or mechanics settings of an axis. Reads only.
 
@@ -2727,7 +2727,7 @@ Common parameter values:
 
 Use the GetTechnologyObjectParameters tool with these parameters:
 - softwarePath: {softwarePath}
-- objectPath: {objectPath}{OptionalParameter("regexName", regexName)}{OptionalParameter("maxParameters", maxParameters)}";
+- objectPath: {objectPath}{OptionalParameter("regexName", regexName)}{OptionalParameter("maxParameters", maxParameters)}{OptionalParameter("includeConnections", includeConnections)}";
         }
 
         [McpServerPrompt(Name = "SetTechnologyObjectParameter"), Description("Change one parameter of a technology object, e.g. axis homing")]
@@ -2745,6 +2745,83 @@ Use the SetTechnologyObjectParameter tool with these parameters:
 - objectPath: {objectPath}
 - parameterName: {parameterName}
 - value: {value}";
+        }
+
+        [McpServerPrompt(Name = "CompareTechnologyObjects"), Description("Compare the parameters of several technology objects, e.g. axes")]
+        public static string CompareTechnologyObjects(string softwarePath, string objectPaths = "", string objectRegex = "", string regexName = "", string onlyDifferences = "", string maxRows = "")
+        {
+            return $@"Compare the configuration parameters of several technology objects side by side, e.g. the homing and limit settings of all servo axes. Reads only.
+
+Common parameter values:
+- softwarePath: defines the path in the project structure to the software
+- objectPaths: comma-separated names from GetTechnologyObjects, e.g. 'SM118,SM134'
+- objectRegex: e.g. '^Servo/'
+- regexName: e.g. 'Homing|PositionLimits'
+
+Use the CompareTechnologyObjects tool with these parameters:
+- softwarePath: {softwarePath}{OptionalParameter("objectPaths", objectPaths)}{OptionalParameter("objectRegex", objectRegex)}{OptionalParameter("regexName", regexName)}{OptionalParameter("onlyDifferences", onlyDifferences)}{OptionalParameter("maxRows", maxRows)}";
+        }
+
+        [McpServerPrompt(Name = "SetTechnologyObjectParameters"), Description("Change several parameters on one or more technology objects")]
+        public static string SetTechnologyObjectParameters(string softwarePath, string parameters, string objectPaths = "", string objectRegex = "")
+        {
+            return $@"Change several configuration parameters on one or more technology objects in one call. Everything is checked first; one bad entry changes nothing. The change reaches the PLC only after compile and download.
+
+Common parameter values:
+- softwarePath: defines the path in the project structure to the software
+- parameters: JSON object, e.g. {{""Homing.ApproachDirection"": ""Negative direction""}}
+- objectPaths: comma-separated names from GetTechnologyObjects
+
+Use the SetTechnologyObjectParameters tool with these parameters:
+- softwarePath: {softwarePath}
+- parameters: {parameters}{OptionalParameter("objectPaths", objectPaths)}{OptionalParameter("objectRegex", objectRegex)}";
+        }
+
+        [McpServerPrompt(Name = "SetTechnologyObjectLeadingAxis"), Description("Connect or disconnect a leading axis of a synchronous axis")]
+        public static string SetTechnologyObjectLeadingAxis(string softwarePath, string objectPath, string leadingAxis, string coupling = "", string remove = "")
+        {
+            return $@"Connect (or with remove true, disconnect) a leading value to a TO_SynchronousAxis. Check the current leading axes first with GetTechnologyObjectParameters includeConnections true.
+
+Common parameter values:
+- softwarePath: defines the path in the project structure to the software
+- objectPath: the synchronous axis
+- leadingAxis: the leading technology object
+- coupling: SetPoint, ActualValue (S7-1500T) or Delayed
+
+Use the SetTechnologyObjectLeadingAxis tool with these parameters:
+- softwarePath: {softwarePath}
+- objectPath: {objectPath}
+- leadingAxis: {leadingAxis}{OptionalParameter("coupling", coupling)}{OptionalParameter("remove", remove)}";
+        }
+
+        [McpServerPrompt(Name = "CreateTechnologyObject"), Description("Create a technology object, e.g. a synchronous axis")]
+        public static string CreateTechnologyObject(string softwarePath, string name, string type, string version = "", string groupPath = "")
+        {
+            return $@"Create a technology object with default settings, e.g. a TO_SynchronousAxis. Configure it afterwards.
+
+Common parameter values:
+- softwarePath: defines the path in the project structure to the software
+- type: e.g. 'TO_SynchronousAxis', 'TO_PositioningAxis', 'TO_SpeedAxis', 'TO_ExternalEncoder'
+- version: e.g. '9.0'; empty takes the version used in the PLC
+
+Use the CreateTechnologyObject tool with these parameters:
+- softwarePath: {softwarePath}
+- name: {name}
+- type: {type}{OptionalParameter("version", version)}{OptionalParameter("groupPath", groupPath)}";
+        }
+
+        [McpServerPrompt(Name = "DeleteTechnologyObject"), Description("Delete a technology object")]
+        public static string DeleteTechnologyObject(string softwarePath, string objectPath)
+        {
+            return $@"Delete a technology object. It is exported to the backup folder first.
+
+Common parameter values:
+- softwarePath: defines the path in the project structure to the software
+- objectPath: name of the technology object from GetTechnologyObjects
+
+Use the DeleteTechnologyObject tool with these parameters:
+- softwarePath: {softwarePath}
+- objectPath: {objectPath}";
         }
 
         [McpServerPrompt(Name = "GetProDiagInfo"), Description("Show how ProDiag is set up in a PLC")]

@@ -45,6 +45,9 @@ namespace TiaMcpServer.Siemens
             public int Total { get; set; }
             public List<TechnologyObjectParameter> Parameters { get; } = new List<TechnologyObjectParameter>();
             public string? StoppedReason { get; set; }
+
+            /// <summary>Hardware connections and leading values, only when asked for.</summary>
+            public TechnologyObjectConnections? Connections { get; set; }
         }
 
         public List<TechnologyObjectInfo> GetTechnologyObjects(string softwarePath, string regexName)
@@ -62,13 +65,18 @@ namespace TiaMcpServer.Siemens
                 ("softwarePath", softwarePath));
         }
 
-        public TechnologyObjectParameters GetTechnologyObjectParameters(string softwarePath, string objectPath, string regexName, TimeSpan budget)
+        public TechnologyObjectParameters GetTechnologyObjectParameters(string softwarePath, string objectPath, string regexName, TimeSpan budget, bool includeConnections = false)
         {
             return Operation.Run(_logger, nameof(GetTechnologyObjectParameters), PortalErrorCode.NotFound,
                 () =>
                 {
                     var match = RequireTechnologyObject(softwarePath, objectPath);
                     var result = new TechnologyObjectParameters { Object = Describe(match.Object, match.Path) };
+                    if (includeConnections)
+                    {
+                        result.Connections = ReadConnections(match.Object);
+                    }
+
                     var regex = string.IsNullOrEmpty(regexName) ? null : new Regex(regexName, RegexOptions.IgnoreCase);
                     var clock = Stopwatch.StartNew();
                     List<TechnologicalParameter> parameters = match.Object.Parameters.ToList();
@@ -157,7 +165,7 @@ namespace TiaMcpServer.Siemens
         /// the range itself and refuses read-only parameters; that message is passed through.
         /// Returns the value before and after, read back from TIA.
         /// </summary>
-        public (string Path, string? OldValue, string? NewValue) SetTechnologyObjectParameter(string softwarePath, string objectPath, string parameterName, string value)
+        public (string Path, string? OldValue, string? NewValue, string? NewValueText, BackupResult Backup) SetTechnologyObjectParameter(string softwarePath, string objectPath, string parameterName, string value)
         {
             return Operation.Run(_logger, nameof(SetTechnologyObjectParameter), PortalErrorCode.InvalidParams,
                 () =>
@@ -168,12 +176,13 @@ namespace TiaMcpServer.Siemens
                             $"Technology object '{match.Path}' has no parameter '{parameterName}'. 'GetTechnologyObjectParameters' lists the names (case-sensitive).");
 
                     var current = parameter.Value;
+                    var objectType = Try(() => match.Object.OfSystemLibElement);
 
                     // Address parameters (e.g. _Sensor[1].ActiveHoming.DigitalInputAddress,
                     // _PositionLimits_HW.MinSwitchAddress) hold a PlcTag; take the value as a tag name.
-                    var converted = current is PlcTag || (current == null && parameterName.EndsWith("Address", StringComparison.Ordinal))
-                        ? RequirePlcTagByName(GetPlcSoftwareOrThrow(softwarePath), value)
-                        : ConvertParameterValue(value, current, parameterName);
+                    // Coded axis values also take their meaning, e.g. 'Negative direction'.
+                    var converted = ConvertTechnologyValue(GetPlcSoftwareOrThrow(softwarePath), objectType, parameterName, current, value);
+                    var backup = BackupTechnologyObject(match.Object, match.Path, nameof(SetTechnologyObjectParameter));
 
                     try
                     {
@@ -185,7 +194,8 @@ namespace TiaMcpServer.Siemens
                             $"TIA Portal refused '{value}' for '{match.Path}.{parameterName}' (current value {FormatParameterValue(current) ?? "empty"}): {Operation.DescribeChain(ex)}", null, ex);
                     }
 
-                    return (match.Path, FormatParameterValue(current), FormatParameterValue(parameter.Value));
+                    var newValue = FormatParameterValue(parameter.Value);
+                    return (match.Path, FormatParameterValue(current), newValue, TechnologyObjectValueNames.Describe(objectType, parameterName, newValue), backup);
                 },
                 ("softwarePath", softwarePath), ("objectPath", objectPath), ("parameterName", parameterName));
         }
@@ -324,7 +334,10 @@ namespace TiaMcpServer.Siemens
                 // The name alone is still useful.
             }
 
-            return string.IsNullOrEmpty(address) ? tag.Name : $"{tag.Name} ({address})";
+            // A tag without a symbol is named after its address ("%I7742.0"): show it once.
+            return string.IsNullOrEmpty(address) || string.Equals(address, tag.Name, StringComparison.OrdinalIgnoreCase)
+                ? tag.Name
+                : $"{tag.Name} ({address})";
         }
 
         /// <summary>Other object-valued parameters (e.g. a connected drive or encoder): their name, not the .NET type.</summary>
