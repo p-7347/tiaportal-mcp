@@ -144,7 +144,7 @@ a change summary.
 
 ## Tools
 
-203 tools total. Read-only/ungated tools (107) are always available; `--tools` can list fewer.
+204 tools total. Read-only/ungated tools (108) are always available; `--tools` can list fewer.
 
 | Area                          | Tools                                                                                                                                                                                                  |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -157,7 +157,7 @@ a change summary.
 | Engineering-station online    | `GetOnlineState`, `GoOnline`, `GoOffline`                                                                                                                                                             |
 | Direct PLC (S7CommPlus, experimental) | `ConnectPlcDirect`, `DisconnectPlcDirect`, `BrowsePlcTagsDirect`, `ReadPlcTagValuesDirect`, `WritePlcTagValueDirect`, `GetActivePlcAlarmsDirect`, `TracePlcTagValuesDirect`                                           |
 | PLC software                  | `GetPlcSummary`, `GetSoftwareTree`, `CompileSoftware`, `CompileCodeBlock`, `CompareSoftware`, `GetBlockFingerprints`, `GetSoftwareChecksum`, `GetSafetyInfo`                                                                                                                                            |
-| Technology objects            | `GetTechnologyObjects`, `GetTechnologyObjectParameters`, `CompareTechnologyObjects`                                                                                                                                            |
+| Technology objects            | `GetTechnologyObjects`, `GetTechnologyObjectParameters`, `CompareTechnologyObjects`, `GetDriveParameters`                                                                                                                                            |
 | ProDiag                       | `GetProDiagInfo`, `ExportProDiagSupervisions`                                                                                                                                                         |
 | Blocks                        | `GetBlocks`, `GetBlockInfo`, `GetBlockInterface`, `GetDbStartValues`, `ExportXmlBlock`, `ExportXmlBlocks`                                                                                        |
 | Types                         | `GetTypes`, `GetTypeInfo`, `ExportXmlType`, `ExportXmlTypes`                                                                                                                                           |

@@ -2824,6 +2824,19 @@ Use the DeleteTechnologyObject tool with these parameters:
 - objectPath: {objectPath}";
         }
 
+        [McpServerPrompt(Name = "GetDriveParameters"), Description("Read SINAMICS drive parameters (p/r) of one or more drives")]
+        public static string GetDriveParameters(string parameters = "", string devicePaths = "", string deviceRegex = "", string axes = "", string softwarePath = "", string regexName = "", string onlyDifferences = "", string maxRows = "")
+        {
+            return $@"Read offline parameters of Startdrive drives (S200, S210, S120, G120, ...), one drive or several side by side. Reads only.
+
+Common parameter values:
+- parameters: e.g. 'p1082,p2000,r945[0]'
+- devicePaths: drive device names from GetDevices, e.g. 'SINAMICS S_1'
+- axes: technology object names whose drive to read, with softwarePath, e.g. 'SM118'
+
+Use the GetDriveParameters tool with these parameters:{OptionalParameter("parameters", parameters)}{OptionalParameter("devicePaths", devicePaths)}{OptionalParameter("deviceRegex", deviceRegex)}{OptionalParameter("axes", axes)}{OptionalParameter("softwarePath", softwarePath)}{OptionalParameter("regexName", regexName)}{OptionalParameter("onlyDifferences", onlyDifferences)}{OptionalParameter("maxRows", maxRows)}";
+        }
+
         [McpServerPrompt(Name = "GetProDiagInfo"), Description("Show how ProDiag is set up in a PLC")]
         public static string GetProDiagInfo(string softwarePath, string groupPath = "", string regexName = "", string maxSupervisions = "")
         {
