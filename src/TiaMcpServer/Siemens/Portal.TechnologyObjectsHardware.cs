@@ -3,6 +3,7 @@ using Siemens.Engineering.HW;
 using Siemens.Engineering.MC.Drives;
 using Siemens.Engineering.MC.Drives.Enums;
 using ConnectOption = Siemens.Engineering.MC.Drives.Enums.ConnectOption;
+using Siemens.Engineering.SW;
 using Siemens.Engineering.SW.TechnologicalObjects;
 using Siemens.Engineering.SW.TechnologicalObjects.Motion;
 using System;
@@ -112,12 +113,12 @@ namespace TiaMcpServer.Siemens
                         catch (Exception ex)
                         {
                             throw new PortalException(PortalErrorCode.InvalidParams,
-                                $"TIA Portal refused to connect {handle.Role} of '{match.Path}' ({match.Object.OfSystemLibElement}) to the {type} telegram of '{drive.Name}': {Operation.DescribeChain(ex)}" +
+                                $"TIA Portal refused to connect {handle.Role} of '{match.Path}' ({match.Object.OfSystemLibElement}) to the {type} of '{drive.Name}': {Operation.DescribeChain(ex)}." +
                                 (allowAllModules ? string.Empty : " Try allowAllModules=true if the telegram is not a standard one."), null, ex);
                         }
 
                         result.Changed = true;
-                        FindOtherAxesOnDrive(softwarePath, match.Path, drive.Name, result.OtherAxesOnDrive);
+                        FindOtherAxesOnDrive(GetPlcSoftwareOrThrow(softwarePath), match.Path, found, result.OtherAxesOnDrive);
                     }
 
                     var after = ReadConnections(match.Object);
@@ -249,36 +250,43 @@ namespace TiaMcpServer.Siemens
                 $"'{drive.Name}' has no {type} configured. Add it in the drive's telegram configuration first.");
         }
 
-        private void FindOtherAxesOnDrive(string softwarePath, string self, string deviceName, List<string> others)
+        // Only the raw input addresses of each axis are compared (no drive name lookup), so the
+        // whole PLC is checked in a few seconds.
+        private static void FindOtherAxesOnDrive(PlcSoftware plcSoftware, string self, Telegram telegram, List<string> others)
         {
-            try
+            var start = Try(() => (int?)telegram.Addresses.Cast<Address>().First(a => a.IoType == AddressIoType.Input).StartAddress);
+            if (start == null)
             {
-                var watch = System.Diagnostics.Stopwatch.StartNew();
-                foreach (var (to, path) in EnumerateTechnologyObjects(GetPlcSoftwareOrThrow(softwarePath)))
-                {
-                    if (watch.Elapsed > TimeSpan.FromSeconds(15))
-                    {
-                        others.Add("(check stopped after 15 s)");
-                        break;
-                    }
-
-                    if (string.Equals(path, self, StringComparison.OrdinalIgnoreCase))
-                    {
-                        continue;
-                    }
-
-                    var connections = ReadConnections(to);
-                    FillModulesFromAddresses(softwarePath, connections);
-                    if (connections.Interfaces.Any(i => i.IsConnected == true &&
-                        (i.Module ?? string.Empty).StartsWith(deviceName + "/", StringComparison.OrdinalIgnoreCase)))
-                    {
-                        others.Add(path);
-                    }
-                }
+                return;
             }
-            catch (Exception)
+
+            var bit = start.Value * 8;
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            foreach (var (to, path) in EnumerateTechnologyObjects(plcSoftware))
             {
-                // Only a hint.
+                if (string.Equals(path, self, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                if (watch.Elapsed > TimeSpan.FromSeconds(15))
+                {
+                    others.Add("(check stopped after 15 s)");
+                    break;
+                }
+
+                var axis = Try(() => to.GetService<AxisHardwareConnectionProvider>());
+                if (axis == null)
+                {
+                    continue;
+                }
+
+                var interfaces = new List<AxisEncoderHardwareConnectionInterface?> { Try(() => axis.ActorInterface) };
+                interfaces.AddRange(Try(() => axis.SensorInterface.Cast<AxisEncoderHardwareConnectionInterface>().ToList()) ?? new List<AxisEncoderHardwareConnectionInterface>());
+                if (interfaces.Any(i => i != null && Try(() => i.IsConnected) && Try(() => Convert.ToInt32(i.InputAddress)) == bit))
+                {
+                    others.Add(path);
+                }
             }
         }
     }
