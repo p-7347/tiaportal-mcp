@@ -2,6 +2,22 @@
 
 ## [Unreleased]
 
+### Added (technology objects and synchronous axes, owner's OK 2026-12-28)
+
+- `GetDriveParameters` (read-only, new tool): offline SINAMICS drive parameters (p/r) of Startdrive drives (S200, S210, S120, G120, ...) via `DriveObjectContainer` / `DriveObject.Parameters`, one drive or several side by side (value per drive, description, unit, min/max, enum label). Drives by `devicePaths`, `deviceRegex` or `axes` (technology object names: the drive the axis is connected to); parameters by list (`p1082,r945[0]`) or `regexName` on name or description. GSD drives have no drive objects and are noted.
+- `GetTechnologyObjectParameters` `includeConnections` names the drive of a telegram connection (e.g. `SINAMICS S_18/... (telegram 105)`), from the address registered with the CPU at the interface's input address (built once per PLC, kept 10 min).
+- `CompareTechnologyObjects` (read-only, new tool): the same parameters of several technology objects side by side (`objectPaths` and/or `objectRegex`, parameter filter `regexName`), by default only the rows that differ, with `texts` for coded axis values. Parameter names come from the first object; the others are read by name, so a filtered compare of many axes stays inside the 40 s budget.
+- `GetTechnologyObjectParameters`: new optional argument `includeConnections` adds `connections`: the drive (actor), sensor, torque or encoder interface of an axis/encoder with connected yes/no, module or telegram, addresses, channel, tag or DB member (`AxisHardwareConnectionProvider`, `EncoderHardwareConnectionProvider`), and for a TO_SynchronousAxis its leading axes per coupling (`SynchronousAxisMasterValues`).
+- `SetTechnologyObjectParameters` (write, new tool): several parameters on one or many technology objects in one call (JSON `parameters`). Every object, name and value is checked before the first write; one bad entry changes nothing. Each object is exported to the backup folder first.
+- `SetTechnologyObjectLeadingAxis` (write, new tool): connect or disconnect a leading value of a TO_SynchronousAxis as setpoint, actual value (S7-1500T) or delayed coupling; backup first; reply lists the leading axes afterwards.
+- `ConnectTechnologyObjectDrive` (write, new tool): connect the drive, sensor or torque interface of an axis (or an external encoder) to the PROFIdrive telegram of a Startdrive drive by device name (Openness `Connect(Telegram)`), or disconnect it; backup first; reply shows the connection before/after and other axes already on that drive.
+- `CreateTechnologyObject` / `DeleteTechnologyObject` (write, new tools): create a technology object by type (e.g. `TO_SynchronousAxis`; empty `version` takes the one used in the PLC; missing groups are created) and delete one (backup first; it is first disconnected from every synchronous axis that used it as leading value, since TIA would otherwise leave a broken link there, and those axes are listed).
+- `SetTechnologyObjectParameter` (and the new bulk tool) also take the meaning of a coded axis value as `valueText` shows it, e.g. `Negative direction` for `Homing.ApproachDirection`; numbers and true/false still work. A wrong value lists the allowed ones. The technology object is exported to the backup folder before the change (message names the file).
+
+### Fixed
+
+- Technology object address parameters without a symbol showed the address twice, e.g. `%I7742.0 (%I7742.0)`; now `%I7742.0`.
+
 ### Changed (cache warm-up off by default, owner's call 2026-12-25)
 
 - The background warm-up of the code search cache after `Connect` is now off by default: in field use it kept TIA Portal exporting objects one by one for 20+ minutes after every Connect, which looked like something was wrong. New server option `--cache-warmup` turns it on; `--no-cache-warmup` still works and wins. `GetState` `cacheWarmup` says how to turn it on. `FindInCode` still fills and uses the disk cache on its own calls.

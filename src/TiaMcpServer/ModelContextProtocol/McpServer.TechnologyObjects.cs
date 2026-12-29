@@ -49,11 +49,12 @@ namespace TiaMcpServer.ModelContextProtocol
             [Description("softwarePath: PLC software, e.g. 'PLC_1'")] string softwarePath,
             [Description("objectPath: name or group path of the technology object, as listed by 'GetTechnologyObjects'")] string objectPath,
             [Description("regexName: optional regular expression on the parameter name, e.g. 'Homing|PositionLimits'")] string regexName = "",
-            [Description("maxParameters: maximum number of parameters listed (default 500); 'matched' is always the full count")] int maxParameters = 500)
+            [Description("maxParameters: maximum number of parameters listed (default 500); 'matched' is always the full count")] int maxParameters = 500,
+            [Description("includeConnections: true adds 'connections': which drive/telegram module, encoder and torque interface the axis is wired to (connected or not, addresses) and, for a synchronous axis, its leading axes per coupling. Default false")] bool includeConnections = false)
         {
             try
             {
-                var result = Portal.GetTechnologyObjectParameters(softwarePath, objectPath, regexName, TimeSpan.FromSeconds(40));
+                var result = Portal.GetTechnologyObjectParameters(softwarePath, objectPath, regexName, TimeSpan.FromSeconds(40), includeConnections);
                 var limit = Math.Max(0, maxParameters);
                 var complete = result.StoppedReason == null;
 
@@ -69,7 +70,8 @@ namespace TiaMcpServer.ModelContextProtocol
                     Total = result.Total,
                     Matched = result.Parameters.Count,
                     Parameters = result.Parameters.Take(limit).Select(p => new ResponseTechnologyObjectParameter { Name = p.Name, Value = p.Value, ValueText = p.ValueText, Error = p.Error }).ToList(),
-                    StoppedReason = result.StoppedReason
+                    StoppedReason = result.StoppedReason,
+                    Connections = ToResponse(result.Connections)
                 };
 
                 var message = $"{response.Matched} of {response.Total} parameter(s) of '{result.Object.Path}'" +
@@ -116,11 +118,11 @@ namespace TiaMcpServer.ModelContextProtocol
             [Description("softwarePath: PLC software, e.g. 'PLC_1'")] string softwarePath,
             [Description("objectPath: name or group path of the technology object, as listed by 'GetTechnologyObjects'")] string objectPath,
             [Description("parameterName: exact parameter name as listed by 'GetTechnologyObjectParameters', e.g. 'Homing.Mode'")] string parameterName,
-            [Description("value: new value as text, e.g. 'true', '2' or '12.5' ('.' as decimal separator); for an address parameter (name ends in 'Address') the name of a PLC tag")] string value)
+            [Description("value: new value as text, e.g. 'true', '2' or '12.5' ('.' as decimal separator), or the meaning of a coded axis value as 'valueText' shows it, e.g. 'Negative direction'; for an address parameter (name ends in 'Address') the name of a PLC tag")] string value)
         {
             return Guarded(nameof(SetTechnologyObjectParameter), () =>
             {
-                var (path, oldValue, newValue) = Portal.SetTechnologyObjectParameter(softwarePath, objectPath, parameterName, value);
+                var (path, oldValue, newValue, newValueText, backup) = Portal.SetTechnologyObjectParameter(softwarePath, objectPath, parameterName, value);
 
                 return new ResponseTechnologyObjectParameterSet
                 {
@@ -128,8 +130,8 @@ namespace TiaMcpServer.ModelContextProtocol
                     ParameterName = parameterName,
                     OldValue = oldValue,
                     NewValue = newValue,
-                    Message = $"'{path}' parameter '{parameterName}' changed from {oldValue ?? "empty"} to {newValue ?? "empty"}. Compile and download for the PLC to use it. " +
-                              ActorHint(parameterName) + SaveHint,
+                    Message = $"'{path}' parameter '{parameterName}' changed from {oldValue ?? "empty"} to {newValue ?? "empty"}{(newValueText != null ? $" ({newValueText})" : string.Empty)}. Compile and download for the PLC to use it. " +
+                              ActorHint(parameterName) + SaveHint + BackupNote(backup),
                     Meta = OkMeta()
                 };
             });

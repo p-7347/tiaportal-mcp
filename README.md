@@ -144,7 +144,7 @@ a change summary.
 
 ## Tools
 
-198 tools total. Read-only/ungated tools (106) are always available; `--tools` can list fewer.
+205 tools total. Read-only/ungated tools (108) are always available; `--tools` can list fewer.
 
 | Area                          | Tools                                                                                                                                                                                                  |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -157,7 +157,7 @@ a change summary.
 | Engineering-station online    | `GetOnlineState`, `GoOnline`, `GoOffline`                                                                                                                                                             |
 | Direct PLC (S7CommPlus, experimental) | `ConnectPlcDirect`, `DisconnectPlcDirect`, `BrowsePlcTagsDirect`, `ReadPlcTagValuesDirect`, `WritePlcTagValueDirect`, `GetActivePlcAlarmsDirect`, `TracePlcTagValuesDirect`                                           |
 | PLC software                  | `GetPlcSummary`, `GetSoftwareTree`, `CompileSoftware`, `CompileCodeBlock`, `CompareSoftware`, `GetBlockFingerprints`, `GetSoftwareChecksum`, `GetSafetyInfo`                                                                                                                                            |
-| Technology objects            | `GetTechnologyObjects`, `GetTechnologyObjectParameters`                                                                                                                                              |
+| Technology objects            | `GetTechnologyObjects`, `GetTechnologyObjectParameters`, `CompareTechnologyObjects`, `GetDriveParameters`                                                                                                                                            |
 | ProDiag                       | `GetProDiagInfo`, `ExportProDiagSupervisions`                                                                                                                                                         |
 | Blocks                        | `GetBlocks`, `GetBlockInfo`, `GetBlockInterface`, `GetDbStartValues`, `ExportXmlBlock`, `ExportXmlBlocks`                                                                                        |
 | Types                         | `GetTypes`, `GetTypeInfo`, `ExportXmlType`, `ExportXmlTypes`                                                                                                                                           |
@@ -171,7 +171,7 @@ a change summary.
 | HMI, classic WinCC (read)     | `GetComfortScreens`, `GetComfortScreenItems` (Comfort/Basic panels; items read from an XML export of the screen)                                                                                        |
 | Understand and read (comfort) | `GetPlcSummary`, `ResolveObjectPath`, `FindInCode`, `FindRepeatedInstanceCalls`, `TraceSignal`, `GetIoMap`, `GetBlockSource`, `GetNetworkSource`, `GetTypeSource`, `PreviewImport`, `OpenTiaProject`, `ExportPlcAsDocuments`, `CompareExports`, `SearchExports`    |
 
-Write tools (85) require `--allow-write` (see [Write mode](#write-mode) for the handful that
+Write tools (90) require `--allow-write` (see [Write mode](#write-mode) for the handful that
 don't, and why).
 
 | Area                       | Tools                                                                                                                                                                                          |
@@ -180,7 +180,7 @@ don't, and why).
 | Blocks and types           | `EditBlockNetwork`, `CopyNetwork`, `EditBlockInterface`, `EditTypeInterface`, `SetDbStartValue`, `DeleteBlock`, `RenameBlock`, `DeleteType`, `RenameType`, `CreateFB`, `CreateInstanceDB`                                                                                                        |
 | Copy and move              | `CopyBlock`, `MoveBlock`, `CopyType`, `MoveType`                                                                                                                                                |
 | Tag tables                 | `CreateTagTable`, `DeleteTagTable`, `RenameTagTable`, `CreateTagTableGroup`, `DeleteTagTableGroup`, `ImportXmlTagTable`                                                                         |
-| Technology objects         | `SetTechnologyObjectParameter`                                                                                                                                                                   |
+| Technology objects         | `SetTechnologyObjectParameter`, `SetTechnologyObjectParameters`, `SetTechnologyObjectLeadingAxis`, `ConnectTechnologyObjectDrive`, `CreateTechnologyObject`, `DeleteTechnologyObject`                                                                                                                                                                 |
 | ProDiag                    | `ImportProDiagSupervisions`, `SetAssignedProDiagFB`                                                                                                                                              |
 | Tags and constants         | `CreateTag`, `UpdateTag`, `DeleteTag`, `CreateUserConstant`, `UpdateUserConstant`, `DeleteUserConstant`                                                                                         |
 | Watch tables                | `CreateWatchTable`, `RenameWatchTable`, `DeleteWatchTable`, `CreateWatchTableGroup`, `DeleteWatchTableGroup`, `ImportWatchTable`                                                                |
