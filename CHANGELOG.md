@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added (drive parameters write, owner's OK 2026-12-29)
+
+- `SetDriveParameters` (write, new tool): change SINAMICS p parameters of Startdrive drives in the offline project only (`DriveParameter.Value`), same values on one or many drives (`devicePaths`, `deviceRegex`, `axes`). Every value is checked on every drive first (type, min/max, enum label -> code, r parameters refused); one problem = nothing changed. Old values saved as .tsv in the backup folder; a refused write puts back the values already written; values TIA rounds or limits are reported. Nothing online, nothing downloaded.
+
 ### Added (technology objects and synchronous axes, owner's OK 2026-12-28)
 
 - `GetDriveParameters` (read-only, new tool): offline SINAMICS drive parameters (p/r) of Startdrive drives (S200, S210, S120, G120, ...) via `DriveObjectContainer` / `DriveObject.Parameters`, one drive or several side by side (value per drive, description, unit, min/max, enum label). Drives by `devicePaths`, `deviceRegex` or `axes` (technology object names: the drive the axis is connected to); parameters by list (`p1082,r945[0]`) or `regexName` on name or description. GSD drives have no drive objects and are noted.

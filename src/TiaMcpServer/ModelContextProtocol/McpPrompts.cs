@@ -2841,6 +2841,21 @@ Use the DeleteTechnologyObject tool with these parameters:
 - objectPath: {objectPath}";
         }
 
+        [McpServerPrompt(Name = "SetDriveParameters"), Description("Change SINAMICS drive parameters in the offline project")]
+        public static string SetDriveParameters(string parameters, string devicePaths = "", string deviceRegex = "", string axes = "", string softwarePath = "")
+        {
+            return $@"Change drive parameters (p numbers) in the offline project, on one or several Startdrive drives. Read the current values first with GetDriveParameters. Nothing is written online or downloaded.
+
+Common parameter values:
+- parameters: JSON object, e.g. {{""p1082"": 1500}}
+- devicePaths: drive device names, e.g. 'SINAMICS S_1'
+- deviceRegex: e.g. '^SINAMICS S_'
+- axes: technology object names whose drive to change (with softwarePath)
+
+Use the SetDriveParameters tool with these parameters:
+- parameters: {parameters}{OptionalParameter("devicePaths", devicePaths)}{OptionalParameter("deviceRegex", deviceRegex)}{OptionalParameter("axes", axes)}{OptionalParameter("softwarePath", softwarePath)}";
+        }
+
         [McpServerPrompt(Name = "GetDriveParameters"), Description("Read SINAMICS drive parameters (p/r) of one or more drives")]
         public static string GetDriveParameters(string parameters = "", string devicePaths = "", string deviceRegex = "", string axes = "", string softwarePath = "", string regexName = "", string onlyDifferences = "", string maxRows = "")
         {
