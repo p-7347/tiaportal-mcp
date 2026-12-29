@@ -154,6 +154,21 @@ namespace TiaMcpServer.ModelContextProtocol
         public string? BackupWarning { get; set; }
     }
 
+    public class ResponseTechnologyObjectDriveConnection : ResponseMessage
+    {
+        public string ObjectPath { get; set; } = string.Empty;
+        public string Interface { get; set; } = string.Empty;
+        public string? Device { get; set; }
+        public string? Telegram { get; set; }
+        public bool Changed { get; set; }
+        public ResponseTechnologyObjectInterface? Before { get; set; }
+        public ResponseTechnologyObjectInterface? After { get; set; }
+        public List<string>? OtherAxesOnDrive { get; set; }
+        public List<string>? Notes { get; set; }
+        public string? Backup { get; set; }
+        public string? BackupWarning { get; set; }
+    }
+
     public class ResponseTechnologyObjectCreated : ResponseMessage
     {
         public ResponseTechnologyObject Object { get; set; } = new ResponseTechnologyObject();

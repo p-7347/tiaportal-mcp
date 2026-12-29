@@ -139,6 +139,57 @@ namespace TiaMcpServer.ModelContextProtocol
         }
 
         [WriteTool]
+        [McpServerTool(Name = "ConnectTechnologyObjectDrive", Title = "Connect axis to drive", Destructive = true, Idempotent = true, OpenWorld = false),
+         Description("Use to connect the drive, sensor (encoder) or torque interface of an axis or external encoder to the PROFIdrive telegram of a Startdrive drive (e.g. SINAMICS S200/G120 configured in TIA), or to disconnect it. The object is backed up first; the reply shows the connection before and after, and other axes already on that drive")]
+        public static ResponseTechnologyObjectDriveConnection ConnectTechnologyObjectDrive(
+            [Description("softwarePath: PLC software, e.g. 'PLC_1'")] string softwarePath,
+            [Description("objectPath: name or group path of the axis or external encoder, e.g. 'SM118' or 'Servo/SM118'")] string objectPath,
+            [Description("device: drive device name as listed by 'GetDevices', e.g. 'SINAMICS S_18'; not needed with disconnect")] string device = "",
+            [Description("interfaceName: 'Drive' (default), 'Sensor[1]' (encoder of the axis, usually in the same telegram), 'Torque' or 'Encoder' for an external encoder")] string interfaceName = "Drive",
+            [Description("telegram: 'Main' (default), 'Supplementary', 'Additional', 'Torque' (default for interfaceName Torque), 'Safety' or 'Edge'")] string telegram = "",
+            [Description("disconnect: true removes the connection of that interface instead (default false)")] bool disconnect = false,
+            [Description("allowAllModules: true connects also when TIA does not see the telegram as a standard one ('Show all modules' in TIA), default false")] bool allowAllModules = false)
+        {
+            return Guarded(nameof(ConnectTechnologyObjectDrive), () =>
+            {
+                var result = Portal.ConnectTechnologyObjectDrive(softwarePath, objectPath, interfaceName, device, telegram, disconnect, allowAllModules);
+                string Where(Portal.TechnologyObjectInterfaceInfo? i) =>
+                    i == null ? "?" : i.IsConnected == true ? (i.Module ?? i.InputModule ?? i.InputAddress ?? "connected") : "not connected";
+
+                string message;
+                if (!result.Changed)
+                {
+                    message = $"No change: {result.Interface} of '{result.ObjectPath}' is already {Where(result.Before)}.";
+                }
+                else
+                {
+                    message = (disconnect
+                        ? $"{result.Interface} of '{result.ObjectPath}' disconnected (was {Where(result.Before)})."
+                        : $"{result.Interface} of '{result.ObjectPath}' connected to {Where(result.After)} (was {Where(result.Before)}).") +
+                        (result.OtherAxesOnDrive.Count > 0 ? $" Note: also connected to this drive: {string.Join(", ", result.OtherAxesOnDrive)}." : string.Empty) +
+                        $" Compile and download for the PLC to use it. {SaveHint}{BackupNote(result.Backup)}";
+                }
+
+                return new ResponseTechnologyObjectDriveConnection
+                {
+                    ObjectPath = result.ObjectPath,
+                    Interface = result.Interface,
+                    Device = result.Device,
+                    Telegram = result.Telegram,
+                    Changed = result.Changed,
+                    Before = result.Before == null ? null : ToResponse(result.Before),
+                    After = result.After == null ? null : ToResponse(result.After),
+                    OtherAxesOnDrive = result.OtherAxesOnDrive.Count > 0 ? result.OtherAxesOnDrive.ToList() : null,
+                    Notes = result.Notes.Count > 0 ? result.Notes.ToList() : null,
+                    Backup = result.Backup.Path,
+                    BackupWarning = result.Backup.Warning,
+                    Message = message,
+                    Meta = result.Changed ? OkMeta() : new JsonObject { ["timestamp"] = DateTime.Now, ["success"] = true }
+                };
+            });
+        }
+
+        [WriteTool]
         [McpServerTool(Name = "CreateTechnologyObject", Title = "Create technology object", Destructive = false, Idempotent = false, OpenWorld = false),
          Description("Use to add a technology object to a PLC, e.g. a TO_SynchronousAxis or TO_PositioningAxis, with default settings; configure it afterwards with 'SetTechnologyObjectParameter(s)' and the drive in TIA Portal")]
         public static ResponseTechnologyObjectCreated CreateTechnologyObject(
@@ -204,28 +255,30 @@ namespace TiaMcpServer.ModelContextProtocol
 
             return new ResponseTechnologyObjectConnections
             {
-                Interfaces = connections.Interfaces.Select(i => new ResponseTechnologyObjectInterface
-                {
-                    Role = i.Role,
-                    IsConnected = i.IsConnected,
-                    Module = i.Module,
-                    InputModule = i.InputModule,
-                    OutputModule = i.OutputModule,
-                    InputAddress = i.InputAddress,
-                    OutputAddress = i.OutputAddress,
-                    Channel = i.Channel,
-                    Tag = i.Tag,
-                    DbMember = i.DbMember,
-                    SensorIndexInActorTelegram = i.SensorIndexInActorTelegram,
-                    ConnectOption = i.ConnectOption,
-                    Error = i.Error
-                }).ToList(),
+                Interfaces = connections.Interfaces.Select(ToResponse).ToList(),
                 SetPointCoupling = connections.SetPointCoupling,
                 ActualValueCoupling = connections.ActualValueCoupling,
                 DelayedCoupling = connections.DelayedCoupling,
                 Notes = connections.Notes.Count > 0 ? connections.Notes.ToList() : null
             };
         }
+
+        private static ResponseTechnologyObjectInterface ToResponse(Portal.TechnologyObjectInterfaceInfo i) => new ResponseTechnologyObjectInterface
+        {
+            Role = i.Role,
+            IsConnected = i.IsConnected,
+            Module = i.Module,
+            InputModule = i.InputModule,
+            OutputModule = i.OutputModule,
+            InputAddress = i.InputAddress,
+            OutputAddress = i.OutputAddress,
+            Channel = i.Channel,
+            Tag = i.Tag,
+            DbMember = i.DbMember,
+            SensorIndexInActorTelegram = i.SensorIndexInActorTelegram,
+            ConnectOption = i.ConnectOption,
+            Error = i.Error
+        };
 
         private static List<string> SplitList(string text) =>
             (text ?? string.Empty).Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries).Select(s => s.Trim()).Where(s => s.Length > 0).ToList();

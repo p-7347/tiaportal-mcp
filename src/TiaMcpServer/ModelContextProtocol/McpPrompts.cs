@@ -2794,6 +2794,23 @@ Use the SetTechnologyObjectLeadingAxis tool with these parameters:
 - leadingAxis: {leadingAxis}{OptionalParameter("coupling", coupling)}{OptionalParameter("remove", remove)}";
         }
 
+        [McpServerPrompt(Name = "ConnectTechnologyObjectDrive"), Description("Connect or disconnect an axis to/from a Startdrive drive telegram")]
+        public static string ConnectTechnologyObjectDrive(string softwarePath, string objectPath, string device = "", string interfaceName = "", string telegram = "", string disconnect = "", string allowAllModules = "")
+        {
+            return $@"Connect the drive (or sensor / torque) interface of an axis to the telegram of a Startdrive drive, or with disconnect true remove it. Check the current connection first with GetTechnologyObjectParameters includeConnections true.
+
+Common parameter values:
+- softwarePath: defines the path in the project structure to the software
+- objectPath: the axis or external encoder
+- device: the drive device as listed by GetDevices, e.g. 'SINAMICS S_18'
+- interfaceName: Drive, Sensor[1], Torque or Encoder
+- telegram: Main, Supplementary, Additional or Torque
+
+Use the ConnectTechnologyObjectDrive tool with these parameters:
+- softwarePath: {softwarePath}
+- objectPath: {objectPath}{OptionalParameter("device", device)}{OptionalParameter("interfaceName", interfaceName)}{OptionalParameter("telegram", telegram)}{OptionalParameter("disconnect", disconnect)}{OptionalParameter("allowAllModules", allowAllModules)}";
+        }
+
         [McpServerPrompt(Name = "CreateTechnologyObject"), Description("Create a technology object, e.g. a synchronous axis")]
         public static string CreateTechnologyObject(string softwarePath, string name, string type, string version = "", string groupPath = "")
         {
