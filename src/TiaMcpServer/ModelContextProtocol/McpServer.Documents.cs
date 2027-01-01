@@ -65,13 +65,14 @@ namespace TiaMcpServer.ModelContextProtocol
         }
 
         [McpServerTool(Name = "ExportTypesAsDocuments", Title = "Export types as documents", Destructive = true, Idempotent = true, OpenWorld = false),
-         Description("Export types as documents (.s7dcl plus optional .s7res)")]
+         Description("Use to write several PLC data types, selected by 'regexName', as SIMATIC source document sets (.s7dcl plus optional .s7res, V20+), for 'ImportTypesFromDocuments'. Stops after about 30-40 s with 'nextStartAt': call again with startAt=nextStartAt and the same regexName")]
         public static async Task<ResponseExportTypesAsDocuments> ExportTypesAsDocuments(
             IProgress<ProgressNotificationValue> progress,
             [Description("softwarePath: PLC software, e.g. 'PLC_1'")] string softwarePath,
             [Description("exportPath: absolute directory for the document files")] string exportPath,
             [Description("regexName: name or regular expression selecting the types. Use empty string (default) to export all")] string regexName = "",
-            [Description("preservePath: recreate the group structure below exportPath, inside the 'PLC data types' system folder as TIA Portal names it in the current interface language")] bool preservePath = false)
+            [Description("preservePath: recreate the group structure below exportPath, inside the 'PLC data types' system folder as TIA Portal names it in the current interface language")] bool preservePath = false,
+            [Description("startAt: continue an export that stopped on time: the 'nextStartAt' of the previous call (default 0)")] int startAt = 0)
         {
             var startTime = DateTime.Now;
 
@@ -103,7 +104,7 @@ namespace TiaMcpServer.ModelContextProtocol
 
                 progress.Report(new ProgressNotificationValue { Progress = 0, Total = total, Message = $"Starting export of {total} PLC data types as documents..." });
 
-                var outcome = await Task.Run(() => Portal.ExportTypesAsDocuments(softwarePath, exportPath, regexName, preservePath));
+                var outcome = await Task.Run(() => Portal.ExportTypesAsDocuments(softwarePath, exportPath, regexName, preservePath, startAt, TimeSpan.FromSeconds(30)));
 
                 var exported = outcome.Exported.Count;
 
@@ -115,9 +116,13 @@ namespace TiaMcpServer.ModelContextProtocol
 
                 return new ResponseExportTypesAsDocuments
                 {
-                    Message = outcome.Failures.Count == 0
+                    Message = (outcome.Failures.Count == 0
                         ? $"Document export completed: {exported} PLC data types with regex '{regexName}' exported from '{softwarePath}' to '{exportPath}'"
-                        : $"Document export completed with {outcome.Failures.Count} failure(s): {exported} of {total} PLC data types exported from '{softwarePath}' to '{exportPath}'. First failure: {outcome.Failures[0]}",
+                        : $"Document export completed with {outcome.Failures.Count} failure(s): {exported} of {total} PLC data types exported from '{softwarePath}' to '{exportPath}'. First failure: {outcome.Failures[0]}")
+                        + (outcome.NextStartAt.HasValue
+                            ? $" Stopped after {duration:0} s at type {outcome.NextStartAt.Value} of {total} to stay inside the client timeout - call again with startAt={outcome.NextStartAt.Value}."
+                            : string.Empty),
+                    NextStartAt = outcome.NextStartAt,
                     Items = outcome.Exported.Where(e => e.Type is not null).Select(e => ToTypeInfo(e.Type!)).ToList(),
                     Documents = outcome.Exported.Select(e => ToDocumentFiles(e.Documents)).ToList(),
                     Inconsistent = outcome.Inconsistent.Select(ToTypeInfo).ToList(),
@@ -338,13 +343,14 @@ namespace TiaMcpServer.ModelContextProtocol
             }
         }
 
-        [McpServerTool(Name = "ExportBlocksAsDocuments", Title = "Export blocks as documents", Destructive = true, Idempotent = true, OpenWorld = false), Description("Use to write several program blocks, selected by 'regexName', as SIMATIC source document sets (.s7dcl + .s7res, V20+) into one folder, for 'ImportBlocksFromDocuments'. For the whole PLC as a project-shaped tree incl. types and tag tables use 'ExportPlcAsDocuments'")]
+        [McpServerTool(Name = "ExportBlocksAsDocuments", Title = "Export blocks as documents", Destructive = true, Idempotent = true, OpenWorld = false), Description("Use to write several program blocks, selected by 'regexName', as SIMATIC source document sets (.s7dcl + .s7res, V20+) into one folder, for 'ImportBlocksFromDocuments'. For the whole PLC as a project-shaped tree incl. types and tag tables use 'ExportPlcAsDocuments'. Stops after about 30-40 s with 'nextStartAt': call again with startAt=nextStartAt and the same regexName")]
         public static async Task<ResponseExportBlocksAsDocuments> ExportBlocksAsDocuments(
             IProgress<ProgressNotificationValue> progress,
             [Description("softwarePath: PLC software, e.g. 'PLC_1'")] string softwarePath,
             [Description("exportPath: absolute directory")] string exportPath,
             [Description("regexName: defines the name or regular expression to find the block. Use empty string (default) to find all")] string regexName = "",
-            [Description("preservePath: preserves the path/structure of the PLC software")] bool preservePath = false)
+            [Description("preservePath: preserves the path/structure of the PLC software")] bool preservePath = false,
+            [Description("startAt: continue an export that stopped on time: the 'nextStartAt' of the previous call (default 0)")] int startAt = 0)
         {
             var startTime = DateTime.Now;
             
@@ -383,7 +389,7 @@ namespace TiaMcpServer.ModelContextProtocol
                 progress.Report(new ProgressNotificationValue { Progress = 0, Total = totalBlocks, Message = $"Starting export of {totalBlocks} blocks as documents..." });
 
                 // Export blocks as documents asynchronously
-                var (exportedBlocks, failures) = await Task.Run(() => Portal.ExportBlocksAsDocuments(softwarePath, exportPath, regexName, preservePath));
+                var (exportedBlocks, failures, nextStartAt) = await Task.Run(() => Portal.ExportBlocksAsDocumentsPaged(softwarePath, exportPath, regexName, preservePath, startAt, TimeSpan.FromSeconds(30)));
 
                 // Send progress update after export completion
                 var exportedCount = exportedBlocks.Count;
@@ -421,11 +427,15 @@ namespace TiaMcpServer.ModelContextProtocol
                 Logger?.LogInformation($"Document export completed: {exportedCount} blocks exported in {duration:F2} seconds");
 
                 var success = failures.Count == 0;
+                var paged = nextStartAt.HasValue
+                    ? $" Stopped after {duration:0} s at block {nextStartAt.Value} of {totalBlocks} to stay inside the client timeout - call again with startAt={nextStartAt.Value}."
+                    : string.Empty;
                 return new ResponseExportBlocksAsDocuments
                 {
-                    Message = success
+                    Message = (success
                         ? $"Document export completed: {exportedCount} blocks with regex '{regexName}' exported from '{softwarePath}' to '{exportPath}'"
-                        : $"Document export completed with {failures.Count} failure(s): {exportedCount} of {totalBlocks} blocks exported from '{softwarePath}' to '{exportPath}'. First failure: {failures[0]}",
+                        : $"Document export completed with {failures.Count} failure(s): {exportedCount} of {totalBlocks} blocks exported from '{softwarePath}' to '{exportPath}'. First failure: {failures[0]}") + paged,
+                    NextStartAt = nextStartAt,
                     Items = responseList,
                     Failures = success ? null : failures,
                     Meta = new JsonObject

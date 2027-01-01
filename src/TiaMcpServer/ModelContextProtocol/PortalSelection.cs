@@ -6,6 +6,7 @@ using System.Linq;
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Threading.Tasks;
 using TiaMcpServer.Siemens;
 
 namespace TiaMcpServer.ModelContextProtocol
@@ -41,6 +42,10 @@ namespace TiaMcpServer.ModelContextProtocol
 
         private static readonly HashSet<string> _scopedTools = new(StringComparer.Ordinal);
 
+        // tools that read or change the open project (they take 'softwarePath'): without an
+        // attached instance or open project they used to answer an empty list as success
+        private static readonly HashSet<string> _projectTools = new(StringComparer.Ordinal);
+
         public static McpServerTool Apply(MethodInfo method, McpServerTool tool)
         {
             if (method.GetCustomAttribute<PortalIndependentAttribute>() != null ||
@@ -72,6 +77,11 @@ namespace TiaMcpServer.ModelContextProtocol
             lock (_scopedTools)
             {
                 _scopedTools.Add(tool.ProtocolTool.Name);
+
+                if (method.GetParameters().Any(p => p.Name == "softwarePath"))
+                {
+                    _projectTools.Add(tool.ProtocolTool.Name);
+                }
             }
 
             return tool;
@@ -83,9 +93,11 @@ namespace TiaMcpServer.ModelContextProtocol
                 var name = context.Params?.Name;
 
                 bool isScoped;
+                bool needsProject;
                 lock (_scopedTools)
                 {
                     isScoped = name != null && _scopedTools.Contains(name);
+                    needsProject = name != null && _projectTools.Contains(name);
                 }
 
                 if (!isScoped)
@@ -106,7 +118,14 @@ namespace TiaMcpServer.ModelContextProtocol
 
                 try
                 {
-                    return await McpServer.Portal.RunScopedAsync(portalId, () => next(context, cancellationToken), cancellationToken);
+                    return await McpServer.Portal.RunScopedAsync(portalId, () =>
+                    {
+                        var missing = needsProject ? MissingProject() : null;
+
+                        return missing != null
+                            ? new ValueTask<CallToolResult>(Error(missing))
+                            : next(context, cancellationToken);
+                    }, cancellationToken);
                 }
                 catch (PortalException pex)
                 {
@@ -152,6 +171,21 @@ namespace TiaMcpServer.ModelContextProtocol
                 default:
                     throw new FormatException($"'{ArgumentName}' must be an integer process id, got {value.GetRawText()}.");
             }
+        }
+
+        /// <summary>
+        /// Why a project tool cannot run, or null when it can.
+        /// </summary>
+        internal static string? MissingProject()
+        {
+            if (!McpServer.Portal.IsConnected())
+            {
+                return "Not connected to TIA Portal. Call 'Connect' first (see 'GetPortals' for the running instances).";
+            }
+
+            return McpServer.Portal.HasOpenProject()
+                ? null
+                : "No project is open in the attached TIA Portal. Open one in TIA Portal or call 'OpenTiaProject', then retry.";
         }
 
         private static CallToolResult Error(string message)

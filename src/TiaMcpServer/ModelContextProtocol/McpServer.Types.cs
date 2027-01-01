@@ -208,14 +208,15 @@ namespace TiaMcpServer.ModelContextProtocol
             }
         }
 
-        [McpServerTool(Name = "ExportXmlTypes", Title = "Export types as XML", Destructive = true, Idempotent = true, OpenWorld = false), Description("Export the PLC data types of a PLC software as XML files, all of them or those whose name matches a regular expression. With preservePath the group folders are recreated below exportPath")]
+        [McpServerTool(Name = "ExportXmlTypes", Title = "Export types as XML", Destructive = true, Idempotent = true, OpenWorld = false), Description("Export the PLC data types of a PLC software as XML files, all of them or those whose name matches a regular expression. With preservePath the group folders are recreated below exportPath. Stops after about 30-40 s with 'nextStartAt': call again with startAt=nextStartAt and the same regexName")]
         public static async Task<ResponseExportXmlTypes> ExportXmlTypes(
             IProgress<ProgressNotificationValue> progress,
             [Description("softwarePath: PLC software, e.g. 'PLC_1'")] string softwarePath,
             [Description("exportPath: absolute directory on the PC running this server; relative paths are rejected. Files are named after the types")] string exportPath,
             [Description("regexName: regular expression on the type name, matched anywhere (^...$ for an exact name); empty finds all")] string regexName = "",
             [Description("preservePath: preserves the path/structure of the PLC software")] bool preservePath = false,
-            [Description("includeAttributes: return each exported object's Openness attributes (about 30 each); pass false for a large export, the files are written either way")] bool includeAttributes = true)
+            [Description("includeAttributes: return each exported object's Openness attributes (about 30 each); pass false for a large export, the files are written either way")] bool includeAttributes = true,
+            [Description("startAt: continue an export that stopped on time: the 'nextStartAt' of the previous call (default 0)")] int startAt = 0)
         {
             var startTime = DateTime.Now;
             
@@ -250,13 +251,14 @@ namespace TiaMcpServer.ModelContextProtocol
                 progress.Report(new ProgressNotificationValue { Progress = 0, Total = totalTypes, Message = $"Starting export of {totalTypes} types..." });
 
                 // Export types asynchronously
-                var (exportedTypes, failures) = await Task.Run(() => Portal.ExportXmlTypes(softwarePath, exportPath, regexName, preservePath));
+                var (exportedTypes, failures, nextStartAt) = await Task.Run(() => Portal.ExportXmlTypesPaged(softwarePath, exportPath, regexName, preservePath, startAt, TimeSpan.FromSeconds(30)));
 
                 // Build list of inconsistent (skipped) types for reporting
                 var inconsistentTypeInfos = new List<ResponseTypeInfo>();
                 if (allTypes != null)
                 {
-                    foreach (var t in allTypes)
+                    // only the part of the list this call went through, so a paged export reports each once
+                    foreach (var t in allTypes.Skip(Math.Max(0, startAt)).Take((nextStartAt ?? totalTypes) - Math.Max(0, startAt)))
                     {
                         if (t != null && t.IsConsistent == false)
                         {
@@ -309,11 +311,15 @@ namespace TiaMcpServer.ModelContextProtocol
                 Logger?.LogInformation($"Type export completed: {exportedCount} types exported in {duration:F2} seconds");
 
                 var success = failures.Count == 0;
+                var paged = nextStartAt.HasValue
+                    ? $" Stopped after {duration:0} s at type {nextStartAt.Value} of {totalTypes} to stay inside the client timeout - call again with startAt={nextStartAt.Value}."
+                    : string.Empty;
                 return new ResponseExportXmlTypes
                 {
-                    Message = success
+                    Message = (success
                         ? $"Export completed: {exportedCount} types with regex '{regexName}' exported from '{softwarePath}' to '{exportPath}'"
-                        : $"Export completed with {failures.Count} failure(s): {exportedCount} of {totalTypes} types exported from '{softwarePath}' to '{exportPath}'. First failure: {failures[0]}",
+                        : $"Export completed with {failures.Count} failure(s): {exportedCount} of {totalTypes} types exported from '{softwarePath}' to '{exportPath}'. First failure: {failures[0]}") + paged,
+                    NextStartAt = nextStartAt,
                     Items = responseList,
                     Inconsistent = inconsistentTypeInfos,
                     Failures = success ? null : failures,

@@ -344,7 +344,21 @@ namespace TiaMcpServer.Siemens
 
         public (List<PlcType> Exported, List<string> Failures) ExportXmlTypes(string softwarePath, string exportPath, string regexName = "", bool preservePath = false)
         {
+            var page = ExportXmlTypesPaged(softwarePath, exportPath, regexName, preservePath, 0, null);
+
+            return (page.Exported, page.Failures);
+        }
+
+        /// <summary>
+        /// Exports the matching types from list position 'startAt' on (in GetTypes order) and stops
+        /// once 'budget' is spent; NextStartAt is then the position to continue at, otherwise null.
+        /// </summary>
+        public (List<PlcType> Exported, List<string> Failures, int? NextStartAt) ExportXmlTypesPaged(string softwarePath, string exportPath, string regexName, bool preservePath,
+            int startAt, TimeSpan? budget)
+        {
             _logger?.LogInformation("Exporting types...");
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            int? nextStartAt = null;
 
             if (IsProjectNull())
             {
@@ -365,11 +379,17 @@ namespace TiaMcpServer.Siemens
             catch (Exception ex)
             {
                 _logger?.LogError(ex, "Failed to retrieve type list for {SoftwarePath}", softwarePath);
-                return (exportList, failures);
+                return (exportList, failures, null);
             }
 
-            for (int i = 0; i < list.Count(); i++)
+            for (int i = Math.Max(0, startAt); i < list.Length; i++)
             {
+                if (budget.HasValue && clock.Elapsed > budget.Value)
+                {
+                    nextStartAt = i;
+                    break;
+                }
+
                 var type = list[i];
 
                 _logger?.LogDebug("- Exporting type {Index}/{Total} : {Name}", i, list.Count(), type.Name);
@@ -446,7 +466,7 @@ namespace TiaMcpServer.Siemens
                 _logger?.LogInformation($"ExportXmlTypes completed successfully. Exported {exportList.Count} types.");
             }
 
-            return (exportList, failures);
+            return (exportList, failures, nextStartAt);
         }
 
         #endregion

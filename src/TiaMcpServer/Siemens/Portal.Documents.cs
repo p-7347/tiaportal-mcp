@@ -270,7 +270,8 @@ namespace TiaMcpServer.Siemens
         /// Bulk counterpart. A type that cannot be exported does not abort the run: inconsistent
         /// types and per-type failures are collected and returned so the caller can report them.
         /// </summary>
-        public TypeDocumentExportResult ExportTypesAsDocuments(string softwarePath, string exportPath, string regexName = "", bool preservePath = false)
+        public TypeDocumentExportResult ExportTypesAsDocuments(string softwarePath, string exportPath, string regexName = "", bool preservePath = false,
+            int startAt = 0, TimeSpan? budget = null)
         {
             return Operation.Run(_logger, nameof(ExportTypesAsDocuments), PortalErrorCode.ExportFailed,
                 () =>
@@ -280,9 +281,16 @@ namespace TiaMcpServer.Siemens
 
                     var types = GetTypes(softwarePath, regexName).ToArray();
                     var outcome = new TypeDocumentExportResult();
+                    var clock = System.Diagnostics.Stopwatch.StartNew();
 
-                    for (var i = 0; i < types.Length; i++)
+                    for (var i = Math.Max(0, startAt); i < types.Length; i++)
                     {
+                        if (budget.HasValue && clock.Elapsed > budget.Value)
+                        {
+                            outcome.NextStartAt = i;
+                            break;
+                        }
+
                         var type = types[i];
 
                         _logger?.LogDebug("- Exporting type {Index}/{Total} as documents: {Name}", i + 1, types.Length, type.Name);
@@ -679,7 +687,21 @@ namespace TiaMcpServer.Siemens
         // TIA portal crashes when exporting blocks as documents, :-(
         public (List<PlcBlock> Exported, List<string> Failures) ExportBlocksAsDocuments(string softwarePath, string exportPath, string regexName = "", bool preservePath = false)
         {
+            var page = ExportBlocksAsDocumentsPaged(softwarePath, exportPath, regexName, preservePath, 0, null);
+
+            return (page.Exported, page.Failures);
+        }
+
+        /// <summary>
+        /// Exports the matching blocks from list position 'startAt' on (in GetBlocks order) and stops
+        /// once 'budget' is spent; NextStartAt is then the position to continue at, otherwise null.
+        /// </summary>
+        public (List<PlcBlock> Exported, List<string> Failures, int? NextStartAt) ExportBlocksAsDocumentsPaged(string softwarePath, string exportPath, string regexName, bool preservePath,
+            int startAt, TimeSpan? budget)
+        {
             _logger?.LogInformation("Exporting blocks as documents...");
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            int? nextStartAt = null;
 
             if (IsProjectNull())
             {
@@ -704,11 +726,17 @@ namespace TiaMcpServer.Siemens
             catch (Exception ex)
             {
                 _logger?.LogError(ex, $"Failed to retrieve block list for {softwarePath}");
-                return (exportList, failures);
+                return (exportList, failures, null);
             }
 
-            for (int i = 0; i < list.Count(); i++)
+            for (int i = Math.Max(0, startAt); i < list.Length; i++)
             {
+                if (budget.HasValue && clock.Elapsed > budget.Value)
+                {
+                    nextStartAt = i;
+                    break;
+                }
+
                 var block = list[i];
 
                 _logger?.LogDebug($"- Exporting block as document {i}/{list.Count()} : {block.Name}");
@@ -823,7 +851,7 @@ namespace TiaMcpServer.Siemens
                 _logger?.LogInformation($"ExportBlocksAsDocuments completed successfully. Exported {exportList.Count} blocks.");
             }
 
-            return (exportList, failures);
+            return (exportList, failures, nextStartAt);
         }
 
         public bool ImportFromDocuments(string softwarePath, string groupPath, string importPath, string fileNameWithoutExtension, ImportDocumentOptions option)
@@ -998,5 +1026,8 @@ namespace TiaMcpServer.Siemens
         public List<PlcType> Inconsistent { get; set; } = new List<PlcType>();
 
         public List<string> Failures { get; set; } = new List<string>();
+
+        /// <summary>Set when the run stopped on time: the list position to continue at.</summary>
+        public int? NextStartAt { get; set; }
     }
 }
