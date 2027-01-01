@@ -2356,15 +2356,14 @@ Use the SetHmiTagDynamization tool with these parameters:
         }
 
         [McpServerPrompt(Name = "SetHmiTagDynamizations"), Description("Bind the same property of many WinCC Unified screen items to their own tags")]
-        public static string SetHmiTagDynamizations(string softwarePath, string screenName, string propertyName, string itemRegex = "", string tagName = "", string items = "", string? mapping = null, string? formula = null, string? mappingMode = null, string mappingFromItem = "", bool preview = false)
+        public static string SetHmiTagDynamizations(string softwarePath, string screenName, string propertyName, string itemRegex = "", string tagName = "", string items = "", string? mapping = null, string? formula = null, string? mappingMode = null, string mappingFromItem = "", string preview = "")
         {
             return $@"Bind the same property of many WinCC Unified screen items to their own HMI tags, e.g. status lamps, with one shared mapping table. Open the screen tab in TIA Portal first (binding is several times faster then) and run with preview true first to check the item -> tag list.
 
 Use the SetHmiTagDynamizations tool with these parameters:
 - softwarePath: {softwarePath}
 - screenName: {screenName}
-- propertyName: {propertyName}{OptionalParameter("itemRegex", itemRegex)}{OptionalParameter("tagName", tagName)}{OptionalParameter("items", items)}{OptionalParameter("mapping", mapping)}{OptionalParameter("formula", formula)}{OptionalParameter("mappingMode", mappingMode)}{OptionalParameter("mappingFromItem", mappingFromItem)}
-- preview: {preview}";
+- propertyName: {propertyName}{OptionalParameter("itemRegex", itemRegex)}{OptionalParameter("tagName", tagName)}{OptionalParameter("items", items)}{OptionalParameter("mapping", mapping)}{OptionalParameter("formula", formula)}{OptionalParameter("mappingMode", mappingMode)}{OptionalParameter("mappingFromItem", mappingFromItem)}{OptionalParameter("preview", preview)}";
         }
 
         [McpServerPrompt(Name = "SetHmiScriptDynamization"), Description("Compute a screen item property with a script")]
