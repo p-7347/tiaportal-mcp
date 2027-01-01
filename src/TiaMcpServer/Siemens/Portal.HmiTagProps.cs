@@ -33,6 +33,9 @@ namespace TiaMcpServer.Siemens
 
         private static readonly string[] ScalingValueExtras = { "plcStartValue", "plcEndValue", "hmiStartValue", "hmiEndValue" };
 
+        // TIA Portal keeps these disabled on an internal tag (no connection): only a PLC-linked tag is acquired, scaled or substituted.
+        private static readonly string[] ConnectedOnlyExtras = { "acquisitionMode", "acquisitionCycle", "linearScaling", "plcStartValue", "plcEndValue", "hmiStartValue", "hmiEndValue", "substituteValueUsage", "substituteValue" };
+
         internal static readonly JsonSerializerOptions HmiTagBackupJson = new JsonSerializerOptions
         {
             WriteIndented = true,
@@ -165,6 +168,12 @@ namespace TiaMcpServer.Siemens
                 var current = ReadHmiTagExtra(tag, key, spec.CommentLanguage);
                 if (SameHmiTagExtra(key, current, value))
                 {
+                    continue;
+                }
+
+                if (ConnectedOnlyExtras.Contains(key) && IsInternalHmiTag(tag))
+                {
+                    notes.Add($"'{tag.Name}': {key} not set, an internal tag (no connection) has no {key} in TIA Portal");
                     continue;
                 }
 

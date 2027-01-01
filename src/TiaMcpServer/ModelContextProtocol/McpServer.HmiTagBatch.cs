@@ -18,7 +18,7 @@ namespace TiaMcpServer.ModelContextProtocol
             "'initialValue', 'comment' (with 'commentLanguage' e.g. 'en-US'; default en-US or the first project language), " +
             "'linearScaling' (true/false) with 'plcStartValue', 'plcEndValue', 'hmiStartValue', 'hmiEndValue', " +
             "'minValue'/'maxValue' (a number, or 'none' for no limit), 'substituteValueUsage' (None, InvalidValue, RangeViolation, InvalidValueOrRangeViolation) with 'substituteValue'. " +
-            "A value equal to the current one is not written; values TIA Portal keeps disabled (e.g. the data type of a symbolically linked tag) are skipped and listed in 'notes'";
+            "A value equal to the current one is not written; values TIA Portal keeps disabled (e.g. the data type of a symbolically linked tag; acquisition, scaling and substitute value of an internal tag) are skipped and listed in 'notes'";
 
         private const string HmiTagCsvColumns =
             "a header line 'name;dataType;connection;plcTag' plus any of the property names above as further columns (separator ';', tab or ','; no quoting, so use ';' or tab when a PLC tag contains a comma; empty cells keep the value)";
