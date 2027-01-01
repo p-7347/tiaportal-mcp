@@ -75,6 +75,13 @@ namespace TiaMcpServer.Siemens
                 var item = GetDeviceItem(deviceItemPath) ?? throw new PortalException(PortalErrorCode.NotFound, $"Device item not found at '{deviceItemPath}'");
                 bool builtIn = false;
                 try { builtIn = item.IsBuiltIn; } catch { }
+                // A rack (parent is the device itself) is not a module: TIA's preview let it through
+                // (live 2027-01-01, ET 200SP Rack_0 not IsBuiltIn). Stations go through DeleteDevice.
+                if (item.Parent is Device)
+                {
+                    throw new PortalException(PortalErrorCode.InvalidParams, $"'{item.Name}' is the rack/station itself, not a module. Delete the whole station with 'DeleteDevice'.");
+                }
+
                 if (builtIn)
                 {
                     throw new PortalException(PortalErrorCode.InvalidParams, $"'{item.Name}' is built in (part of its container) and cannot be deleted.");
