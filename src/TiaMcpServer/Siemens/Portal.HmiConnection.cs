@@ -93,12 +93,6 @@ namespace TiaMcpServer.Siemens
                                 $"Connection '{connection.Name}' has no driver propert{(missing.Count == 1 ? "y" : "ies")} {string.Join(", ", missing)}. It has: {string.Join(", ", connection.DriverProperties.Select(p => p.PropertyName).Distinct())}.");
                         }
 
-                        if ((!string.IsNullOrWhiteSpace(plcAddress) || !string.IsNullOrWhiteSpace(hmiAddress)) && string.IsNullOrEmpty(connection.InitialAddress))
-                        {
-                            throw new PortalException(PortalErrorCode.InvalidState,
-                                $"Connection '{connection.Name}' has no initial address to change; pass the whole 'initialAddress'.");
-                        }
-
                         result.Before = DescribeHmiConnection(connection);
                         var json = System.Text.Json.JsonSerializer.Serialize(new { softwarePath, connection = result.Before },
                             new System.Text.Json.JsonSerializerOptions { WriteIndented = true, PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase });
@@ -116,12 +110,31 @@ namespace TiaMcpServer.Siemens
                         connection.CommunicationDriver = communicationDriver.Trim();
                     }
 
+                    // V20 refuses most writes of InitialAddress ('Unsupported format for Initial Address', seen on
+                    // 'SIMATIC S7 1200/1500'); the addresses are driver properties there, and TIA Portal rebuilds
+                    // the initial address from them. So plcAddress/hmiAddress go to those properties when the driver has them.
                     var address = string.IsNullOrWhiteSpace(initialAddress) ? connection.InitialAddress : initialAddress!.Trim();
-                    if (!string.IsNullOrWhiteSpace(plcAddress)) address = ReplaceAddressPart(address, "PlcAddress", plcAddress!.Trim());
-                    if (!string.IsNullOrWhiteSpace(hmiAddress)) address = ReplaceAddressPart(address, "HostAddress", hmiAddress!.Trim());
+                    if (!string.IsNullOrWhiteSpace(plcAddress) && !SetDriverAddress(connection, PlcAddressProperty, plcAddress!.Trim()))
+                    {
+                        address = ReplaceAddressPart(address, "PlcAddress", plcAddress!.Trim());
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(hmiAddress) && !SetDriverAddress(connection, HmiAddressProperty, hmiAddress!.Trim()))
+                    {
+                        address = ReplaceAddressPart(address, "HostAddress", hmiAddress!.Trim());
+                    }
+
                     if (!string.IsNullOrWhiteSpace(address) && !string.Equals(address, connection.InitialAddress, StringComparison.Ordinal))
                     {
-                        connection.InitialAddress = address;
+                        try
+                        {
+                            connection.InitialAddress = address;
+                        }
+                        catch (Exception ex) when (ex.Message.IndexOf("Unsupported format", StringComparison.OrdinalIgnoreCase) >= 0)
+                        {
+                            throw new PortalException(PortalErrorCode.InvalidParams,
+                                $"TIA Portal refused the initial address '{address}' ({ex.Message.Trim()}). Its driver takes the addresses as driver properties instead: {string.Join(", ", connection.DriverProperties.Select(p => p.PropertyName).Distinct())}; pass them in 'driverProperties'.");
+                        }
                     }
 
                     if (disabledAtStartup.HasValue && connection.DisabledAtStartup != disabledAtStartup.Value)
@@ -171,6 +184,26 @@ namespace TiaMcpServer.Siemens
                 Station = string.IsNullOrEmpty(connection.Station) ? null : connection.Station,
                 DriverProperties = properties.Count == 0 ? null : properties
             };
+        }
+
+        private const string PlcAddressProperty = "Protocol.RemStAddress";
+        private const string HmiAddressProperty = "Physic.LocAddress";
+
+        /// <summary>Writes an address driver property when the connection's driver has it; false when it has none.</summary>
+        private static bool SetDriverAddress(HmiConnection connection, string propertyName, string value)
+        {
+            var properties = connection.DriverProperties.Where(p => p.PropertyName.Equals(propertyName, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (properties.Count == 0)
+            {
+                return false;
+            }
+
+            foreach (var property in properties)
+            {
+                if (!string.Equals(property.Value, value, StringComparison.Ordinal)) property.Value = value;
+            }
+
+            return true;
         }
 
         /// <summary>'...;PlcAddress=192.168.1.1;...' with the value of one key replaced (or appended).</summary>

@@ -17,9 +17,9 @@ namespace TiaMcpServer.ModelContextProtocol
         public static ResponseHmiConnectionWrite SetHmiConnection(
             [Description(HmiPathDescription)] string softwarePath,
             [Description("connectionName: the connection, e.g. 'HMI_Connection_1'")] string connectionName,
-            [Description("plcAddress: optional new PLC IP address, written into the initial address ('PlcAddress='), e.g. '192.168.1.2'")] string plcAddress = "",
-            [Description("hmiAddress: optional new HMI (host) IP address in the initial address ('HostAddress='), e.g. '192.168.1.201'")] string hmiAddress = "",
-            [Description("initialAddress: optional whole initial address string instead of plcAddress/hmiAddress, e.g. 'Version=16.0.0.0;CommunicationInterface=Industrial Ethernet;HostAccessPoint=S7ONLINE;HostAddress=192.168.1.201;PlcAddress=192.168.1.1;'")] string initialAddress = "",
+            [Description("plcAddress: optional new PLC IP address, written to the driver property 'Protocol.RemStAddress' (or 'PlcAddress=' in the initial address when the driver has no such property), e.g. '192.168.1.2'")] string plcAddress = "",
+            [Description("hmiAddress: optional new HMI (host) IP address, written to the driver property 'Physic.LocAddress' (or 'HostAddress=' in the initial address), e.g. '192.168.1.201'")] string hmiAddress = "",
+            [Description("initialAddress: optional whole initial address string instead of plcAddress/hmiAddress (TIA Portal refuses it for drivers that keep the addresses as driver properties, e.g. 'SIMATIC S7 1200/1500'), e.g. 'Version=16.0.0.0;CommunicationInterface=Industrial Ethernet;HostAccessPoint=S7ONLINE;HostAddress=192.168.1.201;PlcAddress=192.168.1.1;'")] string initialAddress = "",
             [Description("disabledAtStartup: optional; true = the connection is not established when runtime starts. Empty keeps it")] bool? disabledAtStartup = null,
             [Description("comment: optional new comment; empty keeps it")] string comment = "",
             [Description("communicationDriver: optional driver, required with create, e.g. 'SIMATIC S7 1200/1500'")] string communicationDriver = "",

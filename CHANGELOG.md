@@ -4,7 +4,7 @@
 
 ### Added (HMI connection write, owner's OK 2027-01-01)
 
-- `SetHmiConnection` (write, new tool): change a WinCC Unified HMI connection: PLC / HMI IP address inside the initial address (`plcAddress`, `hmiAddress`) or the whole `initialAddress`, `disabledAtStartup`, `comment`, `communicationDriver`, driver properties by name; or create one (`create`, needs the driver). Partner/Station/Node are read only in Openness V20. Previous state backed up as JSON and returned with the new one.
+- `SetHmiConnection` (write, new tool): change a WinCC Unified HMI connection: PLC / HMI IP address (`plcAddress`, `hmiAddress`; written to the driver address properties, which rebuild the initial address) or the whole `initialAddress`, `disabledAtStartup`, `comment`, `communicationDriver`, driver properties by name; or create one (`create`, needs the driver). Partner/Station/Node are read only in Openness V20. Previous state backed up as JSON and returned with the new one.
 
 ### Added (drive parameters write, owner's OK 2026-12-29)
 
