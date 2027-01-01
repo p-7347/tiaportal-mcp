@@ -20,6 +20,7 @@
 
 ### Fixed
 
+- `GetDriveParameters` / `SetDriveParameters`: a name without index of an indexed parameter (e.g. `p1082`, which has `p1082[0..n]` per data set) now reads/writes element `[0]`; before it read the array parent, whose value is not the drive's setting (S200: `p1082` 1500 vs `p1082[0]` 6500) and which TIA refuses to write. Regex scans skip array parents.
 - Technology object address parameters without a symbol showed the address twice, e.g. `%I7742.0 (%I7742.0)`; now `%I7742.0`.
 
 ### Changed (cache warm-up off by default, owner's call 2026-12-25)
