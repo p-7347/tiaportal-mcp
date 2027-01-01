@@ -3352,6 +3352,17 @@ Use the DeleteHmiTags tool with these parameters:
 - softwarePath: {softwarePath}";
         }
 
+        [McpServerPrompt(Name = "SetHmiConnection"), Description("Change or create a WinCC Unified HMI connection")]
+        public static string SetHmiConnection(string softwarePath, string connectionName, string plcAddress = "", string hmiAddress = "", string initialAddress = "", bool? disabledAtStartup = null, string comment = "", string communicationDriver = "", string driverProperties = "", bool create = false)
+        {
+            return $@"Change or create a WinCC Unified HMI connection. Read it first with GetHmiObject 'Connections/{connectionName}'.
+
+Use the SetHmiConnection tool with these parameters:
+- softwarePath: {softwarePath}
+- connectionName: {connectionName}{OptionalParameter("plcAddress", plcAddress)}{OptionalParameter("hmiAddress", hmiAddress)}{OptionalParameter("initialAddress", initialAddress)}{OptionalParameter("disabledAtStartup", disabledAtStartup?.ToString())}{OptionalParameter("comment", comment)}{OptionalParameter("communicationDriver", communicationDriver)}{OptionalParameter("driverProperties", driverProperties)}
+- create: {create}";
+        }
+
         [McpServerPrompt(Name = "SetHmiAlarms"), Description("Create or change WinCC Unified alarms")]
         public static string SetHmiAlarms(string softwarePath, string alarms, string kind = "discrete", bool createMissing = false)
         {

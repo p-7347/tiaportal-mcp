@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added (HMI connection write, owner's OK 2027-01-01)
+
+- `SetHmiConnection` (write, new tool): change a WinCC Unified HMI connection: PLC / HMI IP address inside the initial address (`plcAddress`, `hmiAddress`) or the whole `initialAddress`, `disabledAtStartup`, `comment`, `communicationDriver`, driver properties by name; or create one (`create`, needs the driver). Partner/Station/Node are read only in Openness V20. Previous state backed up as JSON and returned with the new one.
+
 ### Added (drive parameters write, owner's OK 2026-12-29)
 
 - `SetDriveParameters` (write, new tool): change SINAMICS p parameters of Startdrive drives in the offline project only (`DriveParameter.Value`), same values on one or many drives (`devicePaths`, `deviceRegex`, `axes`). Every value is checked on every drive first (type, min/max, enum label -> code, r parameters refused); one problem = nothing changed. Old values saved as .tsv in the backup folder; a refused write puts back the values already written; values TIA rounds or limits are reported. Nothing online, nothing downloaded.
