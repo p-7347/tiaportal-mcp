@@ -200,7 +200,7 @@ namespace TiaMcpServer.Siemens
                 {
                     var hmi = RequireHmiSoftware(softwarePath);
                     var alarmKind = ParseAlarmKind(kind);
-                    var regex = string.IsNullOrWhiteSpace(regexName) ? null : new Regex(regexName);
+                    var regex = string.IsNullOrWhiteSpace(regexName) ? null : new Regex(regexName, RegexOptions.IgnoreCase);
 
                     if (names.Count == 0 && regex == null)
                     {

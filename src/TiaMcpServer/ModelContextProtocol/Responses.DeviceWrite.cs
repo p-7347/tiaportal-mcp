@@ -9,5 +9,11 @@ namespace TiaMcpServer.ModelContextProtocol
         public string? DevicePath { get; set; }
         public string? DeviceName { get; set; }
         public string? TypeName { get; set; }
+
+        /// <summary>CAx (.aml) export of the device taken just before the delete.</summary>
+        public string? Backup { get; set; }
+
+        /// <summary>Why no backup was written, or what it does not contain.</summary>
+        public string? BackupWarning { get; set; }
     }
 }

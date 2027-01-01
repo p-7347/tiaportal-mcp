@@ -534,15 +534,17 @@ namespace TiaMcpServer.ModelContextProtocol
 
         [WriteTool]
         [McpServerTool(Name = "DeleteTagTable", Title = "Delete tag table", Destructive = true, Idempotent = true, OpenWorld = false),
-         Description("Delete a PLC tag table with all of its tags and user constants. The default tag table cannot be deleted")]
+         Description("Delete a PLC tag table with all of its tags and user constants. Its XML is saved first and returned as 'backup', for re-import with 'ImportXmlTagTable'. The default tag table cannot be deleted")]
         public static ResponseDeleted DeleteTagTable(
             [Description("softwarePath: PLC software, e.g. 'PLC_1'")] string softwarePath,
             [Description("tagTablePath: root-relative path of the tag table, e.g. TagGroup1/Table1")] string tagTablePath)
         {
+            var backup = BackupFirst(nameof(DeleteTagTable), () => Portal.BackupTagTable(softwarePath, tagTablePath, nameof(DeleteTagTable)));
+
             return Guarded(nameof(DeleteTagTable), () =>
             {
                 Portal.DeleteTagTable(softwarePath, tagTablePath);
-                return Deleted("Tag table", tagTablePath);
+                return WithBackup(Deleted("Tag table", tagTablePath), backup);
             });
         }
 
@@ -578,31 +580,35 @@ namespace TiaMcpServer.ModelContextProtocol
 
         [WriteTool]
         [McpServerTool(Name = "DeleteTagTableGroup", Title = "Delete tag table group", Destructive = true, Idempotent = true, OpenWorld = false),
-         Description("Delete a tag table group and everything inside it. The PLC tags system group itself cannot be deleted")]
+         Description("Delete a tag table group and everything inside it. Every tag table in it is saved first as XML into one folder, returned as 'backup'. The PLC tags system group itself cannot be deleted")]
         public static ResponseDeleted DeleteTagTableGroup(
             [Description("softwarePath: PLC software, e.g. 'PLC_1'")] string softwarePath,
             [Description("groupPath: root-relative path of the group to delete")] string groupPath)
         {
+            var backup = BackupFirst(nameof(DeleteTagTableGroup), () => Portal.BackupTagTableGroup(softwarePath, groupPath, nameof(DeleteTagTableGroup)));
+
             return Guarded(nameof(DeleteTagTableGroup), () =>
             {
                 Portal.DeleteTagTableGroup(softwarePath, groupPath);
-                return Deleted("Tag table group", groupPath);
+                return WithBackup(Deleted("Tag table group", groupPath), backup);
             });
         }
 
         [WriteTool]
         [McpServerTool(Name = "ImportXmlTagTable", Title = "Import tag table from XML", Destructive = true, OpenWorld = false),
-         Description("Import a PLC tag table from an XML file into a tag table group. An existing table of the same name is replaced unless overwrite is false")]
+         Description("Import a PLC tag table from an XML file into a tag table group. An existing table of the same name is replaced unless overwrite is false; it is saved first and returned as 'backup'")]
         public static ResponseImported ImportXmlTagTable(
             [Description("softwarePath: PLC software, e.g. 'PLC_1'")] string softwarePath,
             [Description("groupPath: root-relative tag table group that receives the table; empty uses the PLC tags root. A leading 'PLC tags' segment, as written by preservePath exports, is accepted and ignored")] string groupPath,
             [Description("importPath: full path of the XML file to import")] string importPath,
             [Description("overwrite: replace an existing tag table of the same name (default true)")] bool overwrite = true)
         {
+            var backup = BackupFirst(nameof(ImportXmlTagTable), () => Portal.BackupTagTableReplacedByImport(softwarePath, groupPath, importPath, overwrite, nameof(ImportXmlTagTable)));
+
             return Guarded(nameof(ImportXmlTagTable), () =>
             {
                 Portal.ImportXmlTagTable(softwarePath, groupPath, importPath, overwrite);
-                return Imported("Tag table", groupPath, importPath);
+                return WithBackup(Imported("Tag table", groupPath, importPath), backup);
             });
         }
 
@@ -629,7 +635,7 @@ namespace TiaMcpServer.ModelContextProtocol
 
         [WriteTool]
         [McpServerTool(Name = "UpdateTag", Title = "Update tag", Destructive = true, Idempotent = true, OpenWorld = false),
-         Description("Change one or more properties of an existing PLC tag. Every argument left empty or null keeps the current value")]
+         Description("Change one or more properties of an existing PLC tag. Every argument left empty or null keeps the current value. Its tag table is saved first as XML and returned as 'backup'")]
         public static ResponseRenamed UpdateTag(
             [Description("softwarePath: PLC software, e.g. 'PLC_1'")] string softwarePath,
             [Description("tagPath: path of the tag including its table, e.g. TagGroup1/Table1/Tag_1")] string tagPath,
@@ -640,6 +646,8 @@ namespace TiaMcpServer.ModelContextProtocol
             [Description("externalVisible: optional new value for visibility in HMI/OPC UA")] bool? externalVisible = null,
             [Description("externalWritable: optional new value for writability from HMI/OPC UA")] bool? externalWritable = null)
         {
+            var backup = BackupFirst(nameof(UpdateTag), () => Portal.BackupTagTableOfTag(softwarePath, tagPath, nameof(UpdateTag)));
+
             return Guarded(nameof(UpdateTag), () =>
             {
                 Portal.UpdateTag(softwarePath, tagPath, newName, dataTypeName, logicalAddress,
@@ -647,7 +655,7 @@ namespace TiaMcpServer.ModelContextProtocol
 
                 var newPath = newName == null ? tagPath : ReplaceLeaf(tagPath, newName);
 
-                return new ResponseRenamed
+                return WithBackup(new ResponseRenamed
                 {
                     Kind = "Tag",
                     OldPath = tagPath,
@@ -655,21 +663,23 @@ namespace TiaMcpServer.ModelContextProtocol
                     NewPath = newPath,
                     Message = $"Tag '{tagPath}' updated. {SaveHint}",
                     Meta = OkMeta()
-                };
+                }, backup);
             });
         }
 
         [WriteTool]
         [McpServerTool(Name = "DeleteTag", Title = "Delete tag", Destructive = true, Idempotent = true, OpenWorld = false),
-         Description("Delete a PLC tag from its tag table")]
+         Description("Delete a PLC tag from its tag table. The tag table is saved first as XML and returned as 'backup'")]
         public static ResponseDeleted DeleteTag(
             [Description("softwarePath: PLC software, e.g. 'PLC_1'")] string softwarePath,
             [Description("tagPath: path of the tag including its table, e.g. TagGroup1/Table1/Tag_1")] string tagPath)
         {
+            var backup = BackupFirst(nameof(DeleteTag), () => Portal.BackupTagTableOfTag(softwarePath, tagPath, nameof(DeleteTag)));
+
             return Guarded(nameof(DeleteTag), () =>
             {
                 Portal.DeleteTag(softwarePath, tagPath);
-                return Deleted("Tag", tagPath);
+                return WithBackup(Deleted("Tag", tagPath), backup);
             });
         }
 
@@ -696,7 +706,7 @@ namespace TiaMcpServer.ModelContextProtocol
 
         [WriteTool]
         [McpServerTool(Name = "UpdateUserConstant", Title = "Update user constant", Destructive = true, Idempotent = true, OpenWorld = false),
-         Description("Change the name, data type or value of an existing user constant. Every argument left null keeps the current value")]
+         Description("Change the name, data type or value of an existing user constant. Every argument left null keeps the current value. Its tag table is saved first as XML and returned as 'backup'")]
         public static ResponseRenamed UpdateUserConstant(
             [Description("softwarePath: PLC software, e.g. 'PLC_1'")] string softwarePath,
             [Description("tagTablePath: root-relative path of the tag table")] string tagTablePath,
@@ -705,13 +715,15 @@ namespace TiaMcpServer.ModelContextProtocol
             [Description("dataTypeName: optional new PLC data type")] string? dataTypeName = null,
             [Description("value: optional new value as text")] string? value = null)
         {
+            var backup = BackupFirst(nameof(UpdateUserConstant), () => Portal.BackupTagTable(softwarePath, tagTablePath, nameof(UpdateUserConstant)));
+
             return Guarded(nameof(UpdateUserConstant), () =>
             {
                 Portal.UpdateUserConstant(softwarePath, tagTablePath, name, newName, dataTypeName, value);
 
                 var oldPath = JoinPath(tagTablePath, name);
 
-                return new ResponseRenamed
+                return WithBackup(new ResponseRenamed
                 {
                     Kind = "User constant",
                     OldPath = oldPath,
@@ -719,22 +731,24 @@ namespace TiaMcpServer.ModelContextProtocol
                     NewPath = newName == null ? oldPath : JoinPath(tagTablePath, newName),
                     Message = $"User constant '{oldPath}' updated. {SaveHint}",
                     Meta = OkMeta()
-                };
+                }, backup);
             });
         }
 
         [WriteTool]
         [McpServerTool(Name = "DeleteUserConstant", Title = "Delete user constant", Destructive = true, Idempotent = true, OpenWorld = false),
-         Description("Delete a user constant from a tag table. System constants cannot be deleted")]
+         Description("Delete a user constant from a tag table. The tag table is saved first as XML and returned as 'backup'. System constants cannot be deleted")]
         public static ResponseDeleted DeleteUserConstant(
             [Description("softwarePath: PLC software, e.g. 'PLC_1'")] string softwarePath,
             [Description("tagTablePath: root-relative path of the tag table")] string tagTablePath,
             [Description("name: name of the constant to delete")] string name)
         {
+            var backup = BackupFirst(nameof(DeleteUserConstant), () => Portal.BackupTagTable(softwarePath, tagTablePath, nameof(DeleteUserConstant)));
+
             return Guarded(nameof(DeleteUserConstant), () =>
             {
                 Portal.DeleteUserConstant(softwarePath, tagTablePath, name);
-                return Deleted("User constant", JoinPath(tagTablePath, name));
+                return WithBackup(Deleted("User constant", JoinPath(tagTablePath, name)), backup);
             });
         }
 
@@ -774,15 +788,17 @@ namespace TiaMcpServer.ModelContextProtocol
 
         [WriteTool]
         [McpServerTool(Name = "DeleteWatchTable", Title = "Delete watch table", Destructive = true, Idempotent = true, OpenWorld = false),
-         Description("Delete a PLC watch table with all of its entries. Force tables cannot be deleted")]
+         Description("Delete a PLC watch table with all of its entries. Its XML is saved first and returned as 'backup', for re-import with 'ImportWatchTable'. Force tables cannot be deleted")]
         public static ResponseDeleted DeleteWatchTable(
             [Description("softwarePath: PLC software, e.g. 'PLC_1'")] string softwarePath,
             [Description("watchTablePath: root-relative path of the watch table")] string watchTablePath)
         {
+            var backup = BackupFirst(nameof(DeleteWatchTable), () => Portal.BackupWatchTable(softwarePath, watchTablePath, nameof(DeleteWatchTable)));
+
             return Guarded(nameof(DeleteWatchTable), () =>
             {
                 Portal.DeleteWatchTable(softwarePath, watchTablePath);
-                return Deleted("Watch table", watchTablePath);
+                return WithBackup(Deleted("Watch table", watchTablePath), backup);
             });
         }
 
@@ -803,31 +819,35 @@ namespace TiaMcpServer.ModelContextProtocol
 
         [WriteTool]
         [McpServerTool(Name = "DeleteWatchTableGroup", Title = "Delete watch table group", Destructive = true, Idempotent = true, OpenWorld = false),
-         Description("Delete a watch table group and everything inside it. The Watch and force tables system group itself cannot be deleted")]
+         Description("Delete a watch table group and everything inside it. Its watch and force tables are saved first as XML into one folder, returned as 'backup'. The Watch and force tables system group itself cannot be deleted")]
         public static ResponseDeleted DeleteWatchTableGroup(
             [Description("softwarePath: PLC software, e.g. 'PLC_1'")] string softwarePath,
             [Description("groupPath: root-relative path of the group to delete")] string groupPath)
         {
+            var backup = BackupFirst(nameof(DeleteWatchTableGroup), () => Portal.BackupWatchTableGroup(softwarePath, groupPath, nameof(DeleteWatchTableGroup)));
+
             return Guarded(nameof(DeleteWatchTableGroup), () =>
             {
                 Portal.DeleteWatchTableGroup(softwarePath, groupPath);
-                return Deleted("Watch table group", groupPath);
+                return WithBackup(Deleted("Watch table group", groupPath), backup);
             });
         }
 
         [WriteTool]
         [McpServerTool(Name = "ImportWatchTable", Title = "Import watch table from XML", Destructive = true, OpenWorld = false),
-         Description("Import a PLC watch table from an XML file into a watch table group. An existing table of the same name is replaced unless overwrite is false")]
+         Description("Import a PLC watch table from an XML file into a watch table group. An existing table of the same name is replaced unless overwrite is false; it is saved first and returned as 'backup'")]
         public static ResponseImported ImportWatchTable(
             [Description("softwarePath: PLC software, e.g. 'PLC_1'")] string softwarePath,
             [Description("groupPath: root-relative watch table group that receives the table; empty uses the root")] string groupPath,
             [Description("importPath: full path of the XML file to import")] string importPath,
             [Description("overwrite: replace an existing watch table of the same name (default true)")] bool overwrite = true)
         {
+            var backup = BackupFirst(nameof(ImportWatchTable), () => Portal.BackupWatchTableReplacedByImport(softwarePath, groupPath, importPath, overwrite, nameof(ImportWatchTable)));
+
             return Guarded(nameof(ImportWatchTable), () =>
             {
                 Portal.ImportWatchTable(softwarePath, groupPath, importPath, overwrite);
-                return Imported("Watch table", groupPath, importPath);
+                return WithBackup(Imported("Watch table", groupPath, importPath), backup);
             });
         }
 

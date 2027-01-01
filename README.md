@@ -88,6 +88,7 @@ of the MCP server entry in your client's JSON configuration and the model no lon
 - Without a preset nothing changes: the argument stays required.
 - `GetState` lists the active presets in `Presets`.
 - A single `--software-path` only fits a project with one PLC; pass `softwarePath` explicitly otherwise.
+- `--software-path` names a PLC, so the WinCC (HMI) tools do not take it: their `softwarePath` stays required.
 - Prompts (slash commands) are not affected.
 
 ## Write mode

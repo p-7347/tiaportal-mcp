@@ -2,6 +2,7 @@
 using ModelContextProtocol.Server;
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Linq;
 using System.Reflection;
 using System.Text.Json;
@@ -73,8 +74,8 @@ namespace TiaMcpServer.ModelContextProtocol
         public static McpServerTool Apply(MethodInfo method, McpServerTool tool)
         {
             var names = method.GetParameters()
+                .Where(p => Presets.ContainsKey(p.Name!) && AcceptsPreset(p))
                 .Select(p => p.Name!)
-                .Where(Presets.ContainsKey)
                 .ToArray();
 
             if (names.Length == 0)
@@ -126,6 +127,22 @@ namespace TiaMcpServer.ModelContextProtocol
             }
 
             return tool;
+        }
+
+        /// <summary>
+        /// The '--software-path' preset names a PLC, so it only applies where 'softwarePath' is a PLC
+        /// software (its description says "PLC software"). The WinCC tools, whose 'softwarePath' is
+        /// an HMI software, keep it required instead of silently getting the PLC (audit 2027-01-01).
+        /// </summary>
+        internal static bool AcceptsPreset(ParameterInfo parameter)
+        {
+            if (!string.Equals(parameter.Name, SoftwarePath, StringComparison.Ordinal))
+            {
+                return true;
+            }
+
+            var description = parameter.GetCustomAttribute<DescriptionAttribute>()?.Description ?? string.Empty;
+            return description.IndexOf("PLC software", StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
         public static McpRequestFilter<CallToolRequestParams, CallToolResult> Filter =>

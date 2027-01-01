@@ -1080,6 +1080,34 @@ namespace TiaMcpServer.ModelContextProtocol
             return response;
         }
 
+        /// <summary>
+        /// Runs a backup after the write check and before the tool transaction. Exports read a lot
+        /// and any exception inside the transaction makes TIA Portal refuse its commit, so backups
+        /// that may hit an unexportable object stay outside it. The Portal backup methods used here
+        /// never throw: a failure comes back as the result's warning.
+        /// </summary>
+        private static Portal.BackupResult BackupFirst(string toolName, Func<Portal.BackupResult> backup)
+        {
+            WritePolicy.EnsureEnabled(toolName);
+            return backup();
+        }
+
+        private static ResponseRenamed WithBackup(ResponseRenamed response, Portal.BackupResult backup)
+        {
+            response.Backup = backup.Path;
+            response.BackupWarning = backup.Warning;
+            response.Message += BackupNote(backup);
+            return response;
+        }
+
+        private static ResponseImported WithBackup(ResponseImported response, Portal.BackupResult backup)
+        {
+            response.Backup = backup.Path;
+            response.BackupWarning = backup.Warning;
+            response.Message += BackupNote(backup);
+            return response;
+        }
+
         /// <summary>Message suffix naming the backup file, or why there is none.</summary>
         private static string BackupNote(Portal.BackupResult backup) =>
             backup.Path != null ? $" Previous version saved to '{backup.Path}'."

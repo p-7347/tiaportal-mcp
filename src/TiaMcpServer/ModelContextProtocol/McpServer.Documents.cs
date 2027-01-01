@@ -190,7 +190,7 @@ namespace TiaMcpServer.ModelContextProtocol
 
         [WriteTool]
         [McpServerTool(Name = "ImportTypeFromDocuments", Title = "Import type from documents", Destructive = true, Idempotent = true, OpenWorld = false),
-         Description("Import type from documents (.s7dcl plus an optional .s7res)")]
+         Description("Use to create or replace one PLC data type from a SIMATIC source document set (<name>.s7dcl plus an optional <name>.s7res, V20+), e.g. one written by 'ExportTypeAsDocuments'. An existing type of that name is saved first as XML and returned as 'backup'")]
         public static ResponseImportTypeFromDocuments ImportTypeFromDocuments(
             [Description("softwarePath: PLC software, e.g. 'PLC_1'")] string softwarePath,
             [Description("groupPath: root-relative PLC data type group that receives the type; empty uses the PLC data types root. A leading 'PLC data types' segment, as written by preservePath exports, is accepted and ignored")] string groupPath,
@@ -198,6 +198,9 @@ namespace TiaMcpServer.ModelContextProtocol
             [Description("fileNameWithoutExtension: base name of the document set, e.g. 'BtnTyp_X'")] string fileNameWithoutExtension,
             [Description("importOption: ImportDocumentOptions value (None, Override, SkipInactiveCultures, ActivateInactiveCultures)")] string importOption = "Override")
         {
+            var backup = BackupFirst(nameof(ImportTypeFromDocuments),
+                () => Portal.BackupTypesReplacedByDocuments(softwarePath, importPath, fileNameWithoutExtension, string.Empty, nameof(ImportTypeFromDocuments)));
+
             return Guarded(nameof(ImportTypeFromDocuments), () =>
             {
                 var option = McpServer.ParseImportDocumentOption(importOption);
@@ -207,7 +210,9 @@ namespace TiaMcpServer.ModelContextProtocol
 
                 return new ResponseImportTypeFromDocuments
                 {
-                    Message = $"PLC data type '{fileNameWithoutExtension}' imported from '{importPath}' into '{TargetGroupText(groupPath)}'. {SaveHint}",
+                    Message = $"PLC data type '{fileNameWithoutExtension}' imported from '{importPath}' into '{TargetGroupText(groupPath)}'. {SaveHint}{BackupNote(backup)}",
+                    Backup = backup.Path,
+                    BackupWarning = backup.Warning,
                     Items = imported.Select(McpServer.ToTypeInfo).ToList(),
                     Meta = ImportMeta(imported.Count, warnings)
                 };
@@ -216,7 +221,7 @@ namespace TiaMcpServer.ModelContextProtocol
 
         [WriteTool]
         [McpServerTool(Name = "ImportTypesFromDocuments", Title = "Import types from documents", Destructive = true, OpenWorld = false),
-         Description("Import types from documents (.s7dcl plus an optional .s7res)")]
+         Description("Use to create or replace several PLC data types from the SIMATIC source document sets in one folder (.s7dcl plus optional .s7res, V20+), selected by 'regexName'. Existing types of those names are saved first as XML into one folder, returned as 'backup'")]
         public static async Task<ResponseImportTypesFromDocuments> ImportTypesFromDocuments(
             IProgress<ProgressNotificationValue> progress,
             [Description("softwarePath: PLC software, e.g. 'PLC_1'")] string softwarePath,
@@ -233,6 +238,8 @@ namespace TiaMcpServer.ModelContextProtocol
 
             try
             {
+                var backup = await Task.Run(
+                    () => Portal.BackupTypesReplacedByDocuments(softwarePath, importPath, null, regexName, nameof(ImportTypesFromDocuments)));
                 var imported = await Task.Run(
                     () => Portal.ImportTypesFromDocuments(softwarePath, groupPath, importPath, regexName, option));
 
@@ -245,7 +252,9 @@ namespace TiaMcpServer.ModelContextProtocol
 
                 return new ResponseImportTypesFromDocuments
                 {
-                    Message = $"{imported.Count} PLC data types imported from '{importPath}' into '{TargetGroupText(groupPath)}'. {SaveHint}",
+                    Message = $"{imported.Count} PLC data types imported from '{importPath}' into '{TargetGroupText(groupPath)}'. {SaveHint}{BackupNote(backup)}",
+                    Backup = backup.Path,
+                    BackupWarning = backup.Warning,
                     Items = imported.Select(McpServer.ToTypeInfo).ToList(),
                     Meta = ImportMeta(imported.Count, new List<string>())
                 };
@@ -293,7 +302,7 @@ namespace TiaMcpServer.ModelContextProtocol
 
         #region documents
 
-        [McpServerTool(Name = "ExportAsDocuments", Title = "Export as documents", Destructive = true, Idempotent = true, OpenWorld = false), Description("Export as documents (.s7dcl/.s7res) from a block in the PLC software to path")]
+        [McpServerTool(Name = "ExportAsDocuments", Title = "Export as documents", Destructive = true, Idempotent = true, OpenWorld = false), Description("Use to write one program block as a SIMATIC source document set (<name>.s7dcl + <name>.s7res, readable LAD/SCL text, V20+) into a folder, e.g. for review or to re-import with 'ImportFromDocuments'. For many blocks use 'ExportBlocksAsDocuments'; for the whole PLC as a project-shaped tree use 'ExportPlcAsDocuments'")]
         public static ResponseExportAsDocuments ExportAsDocuments(
             [Description("softwarePath: PLC software, e.g. 'PLC_1'")] string softwarePath,
             [Description("blockPath: path of the block relative to 'Program blocks', '/'-separated, e.g. 'Motion/Data/DB_AxisOffsets'")] string blockPath,
@@ -329,7 +338,7 @@ namespace TiaMcpServer.ModelContextProtocol
             }
         }
 
-        [McpServerTool(Name = "ExportBlocksAsDocuments", Title = "Export blocks as documents", Destructive = true, Idempotent = true, OpenWorld = false), Description("Export as documents (.s7dcl/.s7res) from blocks in the PLC software to path")]
+        [McpServerTool(Name = "ExportBlocksAsDocuments", Title = "Export blocks as documents", Destructive = true, Idempotent = true, OpenWorld = false), Description("Use to write several program blocks, selected by 'regexName', as SIMATIC source document sets (.s7dcl + .s7res, V20+) into one folder, for 'ImportBlocksFromDocuments'. For the whole PLC as a project-shaped tree incl. types and tag tables use 'ExportPlcAsDocuments'")]
         public static async Task<ResponseExportBlocksAsDocuments> ExportBlocksAsDocuments(
             IProgress<ProgressNotificationValue> progress,
             [Description("softwarePath: PLC software, e.g. 'PLC_1'")] string softwarePath,
@@ -441,7 +450,7 @@ namespace TiaMcpServer.ModelContextProtocol
         }
 
         [WriteTool]
-        [McpServerTool(Name = "ImportFromDocuments", Title = "Import from documents", Destructive = true, Idempotent = true, OpenWorld = false), Description("Import from documents (.s7dcl/.s7res)")]
+        [McpServerTool(Name = "ImportFromDocuments", Title = "Import from documents", Destructive = true, Idempotent = true, OpenWorld = false), Description("Use to create or replace one program block from a SIMATIC source document set (<name>.s7dcl plus optional <name>.s7res, V20+), e.g. one written by 'ExportAsDocuments'. An existing block of that name is saved first as XML and returned as 'backup'. For several blocks at once use 'ImportBlocksFromDocuments'")]
         public static ResponseImportFromDocuments ImportFromDocuments(
             [Description("softwarePath: PLC software, e.g. 'PLC_1'")] string softwarePath,
             [Description("groupPath: optional path within the PLC program where the block should be placed (empty for root)")] string groupPath,
@@ -480,12 +489,15 @@ namespace TiaMcpServer.ModelContextProtocol
                     Logger?.LogDebug(ex, "Failed to evaluate .s7res warnings");
                 }
 
+                var backup = Portal.BackupBlocksReplacedByDocuments(softwarePath, importPath, fileNameWithoutExtension, string.Empty, nameof(ImportFromDocuments));
                 var ok = Portal.ImportFromDocuments(softwarePath, groupPath, importPath, fileNameWithoutExtension, option);
                 if (ok)
                 {
                     return new ResponseImportFromDocuments
                     {
-                        Message = $"Imported '{fileNameWithoutExtension}' from '{importPath}'",
+                        Message = $"Imported '{fileNameWithoutExtension}' from '{importPath}'.{BackupNote(backup)}",
+                        Backup = backup.Path,
+                        BackupWarning = backup.Warning,
                         Meta = new JsonObject
                         {
                             ["timestamp"] = DateTime.Now,
@@ -506,7 +518,7 @@ namespace TiaMcpServer.ModelContextProtocol
         }
 
         [WriteTool]
-        [McpServerTool(Name = "ImportBlocksFromDocuments", Title = "Import blocks from documents", Destructive = true, Idempotent = true, OpenWorld = false), Description("Import blocks from documents (.s7dcl/.s7res)")]
+        [McpServerTool(Name = "ImportBlocksFromDocuments", Title = "Import blocks from documents", Destructive = true, Idempotent = true, OpenWorld = false), Description("Use to create or replace several program blocks from the SIMATIC source document sets (*.s7dcl plus optional .s7res, V20+) in one folder, selected by 'regexName' (case-insensitive). Existing blocks of those names are saved first as XML into one folder, returned as 'backup'. A set that fails is skipped; compare 'totalBlocks' with 'importedBlocks'")]
         public static async Task<ResponseImportBlocksFromDocuments> ImportBlocksFromDocuments(
             IProgress<ProgressNotificationValue> progress,
             [Description("softwarePath: PLC software, e.g. 'PLC_1'")] string softwarePath,
@@ -533,7 +545,7 @@ namespace TiaMcpServer.ModelContextProtocol
                 {
                     if (Directory.Exists(importPath))
                     {
-                        var rx = string.IsNullOrWhiteSpace(regexName) ? null : new Regex(regexName, RegexOptions.Compiled);
+                        var rx = string.IsNullOrWhiteSpace(regexName) ? null : new Regex(regexName, RegexOptions.Compiled | RegexOptions.IgnoreCase);
                         var files = Directory.GetFiles(importPath, "*.s7dcl", SearchOption.TopDirectoryOnly);
                         foreach (var f in files)
                         {
@@ -563,6 +575,7 @@ namespace TiaMcpServer.ModelContextProtocol
                 progress.Report(new ProgressNotificationValue { Progress = 0, Total = total, Message = total > 0 ? $"Starting import of {total} blocks from documents..." : "Scanning import directory..." });
 
                 var option = ParseImportDocumentOption(importOption);
+                var backup = await Task.Run(() => Portal.BackupBlocksReplacedByDocuments(softwarePath, importPath, null, regexName, nameof(ImportBlocksFromDocuments)));
                 var imported = await Task.Run(() => Portal.ImportBlocksFromDocuments(softwarePath, groupPath, importPath, regexName, option));
 
                 var responseList = new List<ResponseBlockInfo>();
@@ -600,8 +613,10 @@ namespace TiaMcpServer.ModelContextProtocol
 
                 return new ResponseImportBlocksFromDocuments
                 {
-                    Message = $"Document import completed: {processed} blocks imported from '{importPath}'",
+                    Message = $"Document import completed: {processed} blocks imported from '{importPath}'.{BackupNote(backup)}",
                     Items = responseList,
+                    Backup = backup.Path,
+                    BackupWarning = backup.Warning,
                     Meta = new JsonObject
                     {
                         ["timestamp"] = DateTime.Now,

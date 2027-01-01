@@ -592,15 +592,17 @@ namespace TiaMcpServer.ModelContextProtocol
 
         [WriteTool]
         [McpServerTool(Name = "DeleteBlockGroup", Title = "Delete block group", Destructive = true, Idempotent = true, OpenWorld = false),
-         Description("Delete a block group and everything inside it. The Program blocks system group itself cannot be deleted")]
+         Description("Delete a block group and everything inside it. Every block in it is saved first as XML into one folder (subgroups as subfolders), returned as 'backup', for re-import with 'ImportXmlBlock'; inconsistent blocks cannot be exported and are named in 'backupWarning'. The Program blocks system group itself cannot be deleted")]
         public static ResponseDeleted DeleteBlockGroup(
             [Description("softwarePath: PLC software, e.g. 'PLC_1'")] string softwarePath,
             [Description("groupPath: root-relative path of the group to delete, e.g. Common/CarrierRegister")] string groupPath)
         {
+            var backup = BackupFirst(nameof(DeleteBlockGroup), () => Portal.BackupBlockGroup(softwarePath, groupPath, nameof(DeleteBlockGroup)));
+
             return Guarded(nameof(DeleteBlockGroup), () =>
             {
                 Portal.DeleteBlockGroup(softwarePath, groupPath);
-                return Deleted("Block group", groupPath);
+                return WithBackup(Deleted("Block group", groupPath), backup);
             });
         }
 

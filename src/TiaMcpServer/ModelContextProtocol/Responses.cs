@@ -524,11 +524,20 @@ namespace TiaMcpServer.ModelContextProtocol
 
     public class ResponseImportFromDocuments : ResponseMessage
     {
+        /// <summary>XML export of the block the import replaced, taken just before the import.</summary>
+        public string? Backup { get; set; }
+
+        public string? BackupWarning { get; set; }
     }
 
     public class ResponseImportBlocksFromDocuments : ResponseMessage
     {
         public IEnumerable<ResponseBlockInfo>? Items { get; set; }
+
+        /// <summary>Folder with the XML exports of the blocks the import replaced.</summary>
+        public string? Backup { get; set; }
+
+        public string? BackupWarning { get; set; }
     }
 
     /// <summary>
@@ -573,11 +582,21 @@ namespace TiaMcpServer.ModelContextProtocol
     public class ResponseImportTypeFromDocuments : ResponseMessage
     {
         public IEnumerable<ResponseTypeInfo>? Items { get; set; }
+
+        /// <summary>XML export of the type the import replaced, taken just before the import.</summary>
+        public string? Backup { get; set; }
+
+        public string? BackupWarning { get; set; }
     }
 
     public class ResponseImportTypesFromDocuments : ResponseMessage
     {
         public IEnumerable<ResponseTypeInfo>? Items { get; set; }
+
+        /// <summary>Folder with the XML exports of the types the import replaced.</summary>
+        public string? Backup { get; set; }
+
+        public string? BackupWarning { get; set; }
     }
 
     #region lookup

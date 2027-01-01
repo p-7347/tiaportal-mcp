@@ -24,6 +24,52 @@ namespace TiaMcpServer.Siemens
 
         public PlcBlock? GetBlock(string softwarePath, string blockPath)
         {
+            return GetBlockByLastSlash(softwarePath, blockPath)
+                ?? FindWithSlashInName(blockPath, (group, name) => GetPlcBlockGroupByPath(softwarePath, group)?.Blocks.Find(name));
+        }
+
+        /// <summary>
+        /// Fallback for object names that contain '/' themselves (TIA allows 'GTS_EQ_I/FLower'):
+        /// GetBlockPath writes such a name as is, so 'Group/GTS_EQ_I/FLower' would otherwise be read
+        /// as group 'Group/GTS_EQ_I'. Tries every earlier '/' as the group/name split, right to left,
+        /// with an exact name. Only reached when the normal split found nothing.
+        /// </summary>
+        private static T? FindWithSlashInName<T>(string path, Func<string, string, T?> find) where T : class
+        {
+            var trimmed = (path ?? string.Empty).Trim();
+            var last = trimmed.LastIndexOf('/');
+            if (last < 0)
+            {
+                return null;
+            }
+
+            // every '/' before the last one, right to left, then the whole path as a root-level name
+            var splits = new List<int>();
+            for (var i = last - 1; i >= 0; i--)
+            {
+                if (trimmed[i] == '/')
+                {
+                    splits.Add(i);
+                }
+            }
+
+            splits.Add(-1);
+
+            foreach (var split in splits)
+            {
+                var group = split < 0 ? string.Empty : trimmed.Substring(0, split);
+                var found = find(group, trimmed.Substring(split + 1));
+                if (found != null)
+                {
+                    return found;
+                }
+            }
+
+            return null;
+        }
+
+        private PlcBlock? GetBlockByLastSlash(string softwarePath, string blockPath)
+        {
             _logger?.LogInformation($"Getting block by path: {blockPath}");
 
             if (IsProjectNull())

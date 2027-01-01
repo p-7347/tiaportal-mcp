@@ -110,6 +110,21 @@ namespace TiaMcpServer.Test
             CollectionAssert.Contains(required, ToolDefaults.ExportPath);
         }
 
+        [TestMethod]
+        public void Test_805_Apply_SoftwarePathPreset_SkipsTheHmiTools()
+        {
+            // Arrange
+            ToolDefaults.Configure(new CliOptions { SoftwarePath = "PLC_1" });
+
+            // Act
+            var hmiTool = Program.BuildTools(allowWrite: false).Single(t => t.ProtocolTool.Name == "GetHmiScreens");
+            var plcTool = Program.BuildTools(allowWrite: false).Single(t => t.ProtocolTool.Name == "GetTags");
+
+            // Assert: the PLC preset must not stand in for an HMI software
+            CollectionAssert.Contains(RequiredOf(hmiTool), ToolDefaults.SoftwarePath);
+            CollectionAssert.DoesNotContain(RequiredOf(plcTool), ToolDefaults.SoftwarePath);
+        }
+
         private static List<string> RequiredOf(global::ModelContextProtocol.Server.McpServerTool tool)
         {
             var schema = tool.ProtocolTool.InputSchema;

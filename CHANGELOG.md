@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Changed (audit round 1, owner's OK 2027-01-01)
+
+- Backups before 23 more delete/replace tools (reply fields `backup` / `backupWarning`, additive): `DeleteBlockGroup`/`DeleteTypeGroup` (every block/type as XML into one folder; inconsistent ones named), `DeleteTag`/`UpdateTag`/`DeleteUserConstant`/`UpdateUserConstant`/`DeleteTagTable` (the tag table XML), `DeleteTagTableGroup`, `ImportXmlTagTable` (the table it replaces), `DeleteWatchTable`/`DeleteWatchTableGroup`/`ImportWatchTable`, `ImportFromDocuments`/`ImportBlocksFromDocuments`/`ImportTypeFromDocuments`/`ImportTypesFromDocuments` (the blocks/types of the same name), `DeleteDevice`/`DeleteDeviceGroup` (CAx .aml, hardware only; a PLC's program is noted as not included), `ChangeDeviceItemType` (module parameter JSON like `DeleteDeviceItem`), `DeleteHmiScreen`/`DeleteHmiScreenItem` (JSON record of the screen/item as `CopyHmiScreen` reads it; Unified screens have no export). New backups run before the tool transaction and never stop the change.
+- `--software-path` preset applies only to tools whose `softwarePath` is a PLC software; the WinCC tools keep `softwarePath` required (before, omitting it sent the PLC name to an HMI tool).
+- Blocks and PLC data types whose name contains '/' (e.g. `GTS_EQ_I/FLower`) resolve by the path `GetBlocks`/`GetTypes` list: when the split at the last '/' finds nothing, earlier splits are tried with an exact name.
+- Regular expressions are case-insensitive in `DeleteHmiAlarms` and the Documents imports, like everywhere else.
+- Descriptions: the six Documents tools say when to use them and how they differ; `CreateTechnologyObject` is marked destructive like the other create tools.
+
 ### Added (drive parameters write, owner's OK 2026-12-29)
 
 - `SetDriveParameters` (write, new tool): change SINAMICS p parameters of Startdrive drives in the offline project only (`DriveParameter.Value`), same values on one or many drives (`devicePaths`, `deviceRegex`, `axes`). Every value is checked on every drive first (type, min/max, enum label -> code, r parameters refused); one problem = nothing changed. Old values saved as .tsv in the backup folder; a refused write puts back the values already written; values TIA rounds or limits are reported. Nothing online, nothing downloaded.
