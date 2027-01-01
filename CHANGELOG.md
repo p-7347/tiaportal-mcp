@@ -9,6 +9,32 @@
 - Blocks and PLC data types whose name contains '/' (e.g. `GTS_EQ_I/FLower`) resolve by the path `GetBlocks`/`GetTypes` list: when the split at the last '/' finds nothing, earlier splits are tried with an exact name.
 - Regular expressions are case-insensitive in `DeleteHmiAlarms` and the Documents imports, like everywhere else.
 - Descriptions: the six Documents tools say when to use them and how they differ; `CreateTechnologyObject` is marked destructive like the other create tools.
+### Added (HMI connection write, owner's OK 2027-01-01)
+
+- `SetHmiConnection` (write, new tool): change a WinCC Unified HMI connection: PLC / HMI IP address (`plcAddress`, `hmiAddress`; written to the driver address properties, which rebuild the initial address) or the whole `initialAddress`, `disabledAtStartup`, `comment`, `communicationDriver`, driver properties by name; or create one (`create`, needs the driver). Partner/Station/Node are read only in Openness V20. Previous state backed up as JSON and returned with the new one.
+
+### Added (HMI screen groups, owner's OK 2027-01-01)
+
+- `CreateHmiScreenGroup` / `DeleteHmiScreenGroup` (write, new tools): folders under a WinCC Unified HMI's screens; delete refuses a group that is not empty.
+- `CreateHmiScreen`, `CopyHmiScreen`, `CopyHmiScreens`: optional `groupPath` puts the new screen(s) into a screen group (copy-then-delete is the way to move a screen; Openness V20 has no move).
+- `GetHmiScreens`: `group` shows the folder of a screen inside a group.
+
+### Added (HMI bulk tag dynamization, owner's OK 2027-01-01)
+
+- `SetHmiTagDynamizations` (write, new tool): the same property of many WinCC Unified screen items follows its own HMI tag, in one call and one transaction. Items by `itemRegex` with the tag name built from its groups (`tagName` 'Diag_U{$1}_Process{$2}') or by an `items` list; one shared `mapping`, `formula` or `mappingFromItem` (copy one item's range table to all). Every item is checked first; `preview` lists item -> tag before/after without writing; one .json backup of the previous dynamizations; reports write time per item; stops after about 40 s with the items left in `notDone`. For the case where TIA's multi-select edit overwrote every selected item's tag.
+
+### Added (HMI tag tables and tag properties, owner's OK 2027-01-01)
+
+- `CreateHmiTagTable` / `DeleteHmiTagTable` (write, new tools): add a WinCC Unified tag table at the top level or in a tag table group; delete one. A table with tags is refused unless `deleteTags` is true, and its tags are saved first as a .json backup that `CreateHmiTags` takes back.
+- `CreateHmiTagTableGroup` / `DeleteHmiTagTableGroup` (write, new tools): folders for tag tables; a group that is not empty is refused unless `deleteContents` is true (tags backed up first).
+- `CreateHmiTags` / `UpdateHmiTags`: optional tag properties per entry (JSON or extra CSV columns): `acquisitionMode`, `acquisitionCycle`, `persistent`, `initialValue`, `comment` (+ `commentLanguage`), `linearScaling` with `plcStartValue`/`plcEndValue`/`hmiStartValue`/`hmiEndValue`, `minValue`/`maxValue` (`none` = no limit), `substituteValueUsage` with `substituteValue`. Values equal to the current ones are not written; values TIA keeps disabled are skipped and reported in the new `notes`.
+- `GetHmiTagTables`: a table inside a group also shows its `path`.
+- `DeleteHmiTags` backups now hold every tag property above, so `CreateHmiTags` restores them too.
+
+### Fixed (HMI tags)
+
+- `CreateHmiTags` / `UpdateHmiTags` failed with "Set is not allowed for disabled fields" when an entry gave a `dataType` for a tag linked symbolically to a PLC tag, e.g. when a `DeleteHmiTags` backup was given back. The data type is now only written when it differs, and for such a tag a different type is reported in `notes` instead.
+- HMI tag table paths: a table whose name holds '/' (e.g. `I/O`) was not found by tools that take `tagTablePath`.
 
 ### Added (drive parameters write, owner's OK 2026-12-29)
 

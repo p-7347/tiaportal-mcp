@@ -12,14 +12,15 @@ namespace TiaMcpServer.ModelContextProtocol
     {
         [WriteTool]
         [McpServerTool(Name = "CopyHmiScreen", Title = "Copy HMI screen", Destructive = true, OpenWorld = false),
-         Description("Copy a WinCC Unified screen to a new screen in the same folder, item by item: writable properties, texts, tag and script dynamizations, event scripts, faceplate interfaces, toolbar elements and columns. 'replace' rewrites text in every copied string, e.g. 'Servo01=>Servo02'. What Openness cannot read is listed under 'skipped'; a refused write aborts the copy")]
+         Description("Copy a WinCC Unified screen to a new screen in the same folder (or the screen group 'groupPath'), item by item: writable properties, texts, tag and script dynamizations, event scripts, faceplate interfaces, toolbar elements and columns. 'replace' rewrites text in every copied string, e.g. 'Servo01=>Servo02'. What Openness cannot read is listed under 'skipped'; a refused write aborts the copy")]
         public static ResponseHmiScreenCopy CopyHmiScreen(
             [Description(HmiPathDescription)] string softwarePath,
             [Description("screenName: the screen to copy, as 'GetHmiScreens' lists it")] string screenName,
             [Description("newScreenName: name of the new screen")] string newScreenName,
             [Description("replace: optional text replacements applied in order to every copied string, as 'from=>to' pairs separated by ';', e.g. 'Servo01=>Servo02;Axis01=>Axis02'. Matching is case-sensitive")] string replace = "",
             [Description("screenNumber: optional screen number of the new screen")] ushort? screenNumber = null,
-            [Description("copyStyleClass: copy each item's style class ('StyleItemClass', e.g. 'SimplifiedAlarmControl'), which decides the runtime look (default true); false gives the copies the default style of their kind")] bool copyStyleClass = true)
+            [Description("copyStyleClass: copy each item's style class ('StyleItemClass', e.g. 'SimplifiedAlarmControl'), which decides the runtime look (default true); false gives the copies the default style of their kind")] bool copyStyleClass = true,
+            [Description("groupPath: optional screen group (folder) that gets the new screen, e.g. 'Station' or 'Station/Unit_1'; create it with 'CreateHmiScreenGroup'. Empty (default) = the source screen's folder")] string groupPath = "")
         {
             var replacements = ParseReplacements(replace);
 
@@ -47,7 +48,7 @@ namespace TiaMcpServer.ModelContextProtocol
 
             return Guarded(nameof(CopyHmiScreen), () =>
             {
-                var result = Portal.WriteHmiScreenCopy(softwarePath, snapshot, newScreenName, replacements, screenNumber);
+                var result = Portal.WriteHmiScreenCopy(softwarePath, snapshot, newScreenName, replacements, screenNumber, groupPath);
 
                 return new ResponseHmiScreenCopy
                 {
@@ -127,7 +128,8 @@ namespace TiaMcpServer.ModelContextProtocol
             [Description("from: first number of the series")] int from,
             [Description("to: last number of the series (inclusive)")] int to,
             [Description("replace: optional 'from=>to' pairs separated by ';' applied to every copied string, with %n%/%n2%/%n3% placeholders, e.g. 'S{1}=>S{%n%};Axis{1}=>Axis{%n%};FP{1}=>FP{%n%};Servo_1=>Servo_%n%'")] string replace = "",
-            [Description("screenNumberStart: optional screen number of the first new screen; the next ones count up by one. Empty leaves the numbers as TIA Portal gives them")] int? screenNumberStart = null)
+            [Description("screenNumberStart: optional screen number of the first new screen; the next ones count up by one. Empty leaves the numbers as TIA Portal gives them")] int? screenNumberStart = null,
+            [Description("groupPath: optional screen group (folder) that gets the new screen, e.g. 'Station' or 'Station/Unit_1'; create it with 'CreateHmiScreenGroup'. Empty (default) = the source screen's folder")] string groupPath = "")
         {
             if (to < from)
             {
@@ -200,7 +202,7 @@ namespace TiaMcpServer.ModelContextProtocol
 
                 var started = clock.Elapsed;
                 var result = Guarded(nameof(CopyHmiScreens),
-                    () => Portal.WriteHmiScreenCopy(softwarePath, snapshot, name, replacements, number), oneTransaction: false);
+                    () => Portal.WriteHmiScreenCopy(softwarePath, snapshot, name, replacements, number, groupPath), oneTransaction: false);
 
                 longest = TimeSpan.FromTicks(Math.Max(longest.Ticks, (clock.Elapsed - started).Ticks));
                 created.Add(name);
