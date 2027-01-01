@@ -95,7 +95,7 @@ namespace TiaMcpServer.ModelContextProtocol
 
         [WriteTool]
         [McpServerTool(Name = "SetIpAddress", Title = "Set IP address", Destructive = true, Idempotent = true, OpenWorld = false),
-         Description("Set IP address, subnet mask and router of a device's network interface (path as in 'GetNetworkInterfaceInfo'). Changes only the project: nothing reaches hardware until compiled and downloaded, and a new address can change the PROFINET device name and break the online match. Ask the user before using it on a real project")]
+         Description("Set IP address, subnet mask and router of a device's network interface (path as in 'GetNetworkInterfaceInfo'). On an IO device whose mask/router follow the IO controller only the address is changed (the reply says so). Changes only the project: nothing reaches hardware until compiled and downloaded, and a new address can change the PROFINET device name and break the online match. Ask the user before using it on a real project")]
         public static ResponseSetIpAddress SetIpAddress(
             [Description("path: a device or device item path, same auto-resolving rules as GetNetworkInterfaceInfo")] string path,
             [Description("ipAddress: e.g. '192.168.0.1'")] string ipAddress,
@@ -104,11 +104,12 @@ namespace TiaMcpServer.ModelContextProtocol
         {
             return Guarded(nameof(SetIpAddress), () =>
             {
-                var (_, resolvedPath) = Portal.SetIpAddress(path, ipAddress, subnetMask, routerAddress);
+                var (_, resolvedPath, skipped) = Portal.SetIpAddress(path, ipAddress, subnetMask, routerAddress);
 
                 return new ResponseSetIpAddress
                 {
-                    Message = $"IP address set to '{ipAddress}' on '{resolvedPath}' - project metadata only, not applied to real hardware until compiled and downloaded. {SaveHint}",
+                    Message = $"IP address set to '{ipAddress}' on '{resolvedPath}' - project metadata only, not applied to real hardware until compiled and downloaded. " +
+                              (skipped.Count > 0 ? $"Not changed: {string.Join("; ", skipped)}. " : string.Empty) + SaveHint,
                     ResolvedPath = resolvedPath,
                     Meta = OkMeta()
                 };
