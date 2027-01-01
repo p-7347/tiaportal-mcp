@@ -63,18 +63,19 @@ namespace TiaMcpServer.ModelContextProtocol
 
         [WriteTool]
         [McpServerTool(Name = "CreateHmiScreen", Title = "Create HMI screen", Destructive = true, OpenWorld = false),
-         Description("Create an empty WinCC Unified screen at the root of the HMI software's screens")]
+         Description("Create an empty WinCC Unified screen at the root of the HMI software's screens, or in a screen group ('groupPath')")]
         public static ResponseCreated CreateHmiScreen(
             [Description(HmiPathDescription)] string softwarePath,
             [Description("name: name of the new screen")] string name,
             [Description("width: optional width in pixels; default is the device's screen width")] uint? width = null,
             [Description("height: optional height in pixels; default is the device's screen height")] uint? height = null,
-            [Description("screenNumber: optional screen number")] ushort? screenNumber = null)
+            [Description("screenNumber: optional screen number")] ushort? screenNumber = null,
+            [Description("groupPath: optional screen group (folder) that gets the new screen, e.g. 'Station' or 'Station/Unit_1'; create it with 'CreateHmiScreenGroup'. Empty (default) = top level")] string groupPath = "")
         {
             return Guarded(nameof(CreateHmiScreen), () =>
             {
-                var screen = Portal.CreateHmiScreen(softwarePath, name, width, height, screenNumber);
-                var created = Created("HMI screen", screen.Name, screen.Name);
+                var screen = Portal.CreateHmiScreen(softwarePath, name, width, height, screenNumber, groupPath);
+                var created = Created("HMI screen", screen.Name, string.IsNullOrWhiteSpace(groupPath) ? screen.Name : groupPath.Trim().TrimEnd('/') + "/" + screen.Name);
 
                 created.Message += $" Read back: {screen.Width}x{screen.Height}, screen number {screen.ScreenNumber}.";
 

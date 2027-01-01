@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Added (HMI screen groups, owner's OK 2027-01-01)
+
+- `CreateHmiScreenGroup` / `DeleteHmiScreenGroup` (write, new tools): folders under a WinCC Unified HMI's screens; delete refuses a group that is not empty.
+- `CreateHmiScreen`, `CopyHmiScreen`, `CopyHmiScreens`: optional `groupPath` puts the new screen(s) into a screen group (copy-then-delete is the way to move a screen; Openness V20 has no move).
+- `GetHmiScreens`: `group` shows the folder of a screen inside a group.
+
 ### Added (HMI bulk tag dynamization, owner's OK 2027-01-01)
 
 - `SetHmiTagDynamizations` (write, new tool): the same property of many WinCC Unified screen items follows its own HMI tag, in one call and one transaction. Items by `itemRegex` with the tag name built from its groups (`tagName` 'Diag_U{$1}_Process{$2}') or by an `items` list; one shared `mapping`, `formula` or `mappingFromItem` (copy one item's range table to all). Every item is checked first; `preview` lists item -> tag before/after without writing; one .json backup of the previous dynamizations; reports write time per item; stops after about 40 s with the items left in `notDone`. For the case where TIA's multi-select edit overwrote every selected item's tag.

@@ -141,7 +141,8 @@ namespace TiaMcpServer.ModelContextProtocol
                         DisplayText = TiaMcpServer.Siemens.Portal.PlainText(Helper.FirstText(screen.DisplayName)),
                         ScreenNumber = screen.ScreenNumber,
                         Width = screen.Width,
-                        Height = screen.Height
+                        Height = screen.Height,
+                        Group = TiaMcpServer.Siemens.Portal.HmiScreenGroupOf(screen)
                     })
                     .ToList();
 
