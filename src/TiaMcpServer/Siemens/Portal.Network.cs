@@ -288,25 +288,50 @@ namespace TiaMcpServer.Siemens
         // (PnDeviceNameConverted) - if that no longer matches what's actually downloaded to a
         // switch/drive on the line, the online connection to that device breaks. The response
         // message says this explicitly so a caller can't mistake "set" for "applied".
-        public (NetworkInterface Interface, string ResolvedPath) SetIpAddress(string path, string ipAddress, string subnetMask, string? routerAddress = null)
+        // An IO device whose router/mask settings follow its IO controller
+        // (SyncRouterSettingsWithIoController) has SubnetMask/UseRouter/RouterAddress read-only:
+        // writing them threw "'set_SubnetMask' is not supported" and the whole call failed (live
+        // 2027-01-01, ET 200SP). Those are now skipped when read-only and listed in Skipped; the
+        // address itself is still written.
+        public (NetworkInterface Interface, string ResolvedPath, List<string> Skipped) SetIpAddress(string path, string ipAddress, string subnetMask, string? routerAddress = null)
         {
             return Operation.Run(_logger, nameof(SetIpAddress), PortalErrorCode.ExportFailed,
                 () =>
                 {
                     var (iface, resolvedPath) = ResolveNetworkInterface(path);
+                    var skipped = new List<string>();
 
                     foreach (var node in iface.Nodes)
                     {
+                        var modes = node.GetAttributeInfos().ToDictionary(i => i.Name, i => i.AccessMode, StringComparer.Ordinal);
+                        bool Writable(string name) => modes.TryGetValue(name, out var m) && m == EngineeringAttributeAccessMode.ReadWrite;
+
                         node.SetAttribute("Address", ipAddress);
-                        node.SetAttribute("SubnetMask", subnetMask);
+
+                        if (Writable("SubnetMask"))
+                        {
+                            node.SetAttribute("SubnetMask", subnetMask);
+                        }
+                        else if (!string.Equals(node.GetAttribute("SubnetMask") as string, subnetMask, StringComparison.Ordinal))
+                        {
+                            skipped.Add($"SubnetMask (node {node.Name} follows its IO controller; it stays {node.GetAttribute("SubnetMask")})");
+                        }
+
                         if (!string.IsNullOrEmpty(routerAddress))
                         {
-                            node.SetAttribute("UseRouter", true);
-                            node.SetAttribute("RouterAddress", routerAddress);
+                            if (Writable("UseRouter") && Writable("RouterAddress"))
+                            {
+                                node.SetAttribute("UseRouter", true);
+                                node.SetAttribute("RouterAddress", routerAddress);
+                            }
+                            else
+                            {
+                                skipped.Add($"router (node {node.Name} follows its IO controller's router settings)");
+                            }
                         }
                     }
 
-                    return (iface, resolvedPath);
+                    return (iface, resolvedPath, skipped);
                 },
                 ("path", path), ("ipAddress", ipAddress), ("subnetMask", subnetMask));
         }

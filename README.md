@@ -144,13 +144,13 @@ a change summary.
 
 ## Tools
 
-206 tools total. Read-only/ungated tools (108) are always available; `--tools` can list fewer.
+212 tools total. Read-only/ungated tools (109) are always available; `--tools` can list fewer.
 
 | Area                          | Tools                                                                                                                                                                                                  |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Portal and state              | `Connect`, `Disconnect`, `GetPortals`, `GetState`, `Doctor`, `GetChangeLog`, `GetProjectStatus`                                                                                                                                          |
 | Project and session           | `GetProject`, `OpenTiaProject`, `SaveProject`, `SaveAsProject`, `ArchiveProject`, `CloseProject`                                                                                                                            |
-| Devices                       | `GetProjectTree`, `GetDevices`, `GetDeviceInfo`, `GetDeviceItemInfo`, `GetGsdDependencies`, `GetDeviceMasterCopies`, `FindHardwareCatalogEntries`                                                     |
+| Devices                       | `GetProjectTree`, `GetDevices`, `GetDeviceInfo`, `GetDeviceItemInfo`, `GetGsdDependencies`, `CompareDeviceItems`, `GetDeviceMasterCopies`, `FindHardwareCatalogEntries`                                                     |
 | Network topology              | `GetSubnets`, `GetNetworkInterfaceInfo`                                                                                                                                                               |
 | CAx (AutomationML)            | `ExportCax`                                                                                                                                                                                            |
 | PRONETA                       | `CompareNetworkCsv`                                                                                                                                                                                    |
@@ -171,7 +171,7 @@ a change summary.
 | HMI, classic WinCC (read)     | `GetComfortScreens`, `GetComfortScreenItems` (Comfort/Basic panels; items read from an XML export of the screen)                                                                                        |
 | Understand and read (comfort) | `GetPlcSummary`, `ResolveObjectPath`, `FindInCode`, `FindRepeatedInstanceCalls`, `TraceSignal`, `GetIoMap`, `GetBlockSource`, `GetNetworkSource`, `GetTypeSource`, `PreviewImport`, `OpenTiaProject`, `ExportPlcAsDocuments`, `CompareExports`, `SearchExports`    |
 
-Write tools (91) require `--allow-write` (see [Write mode](#write-mode) for the handful that
+Write tools (96) require `--allow-write` (see [Write mode](#write-mode) for the handful that
 don't, and why).
 
 | Area                       | Tools                                                                                                                                                                                          |
@@ -187,7 +187,7 @@ don't, and why).
 | External sources           | `CreateExternalSourceFromFile`, `DeleteExternalSource`, `CreateExternalSourceGroup`, `DeleteExternalSourceGroup`, `ImportExternalSource`, `ImportSourceBlock`, `ImportSourceType`, `ImportSourceBlocks`, `ImportSourceTypes`, `ImportSources` |
 | Block and type import      | `ImportXmlBlock`, `ImportXmlType`, `ImportFromDocuments`, `ImportBlocksFromDocuments`                                                                                                           |
 | Type documents (V21+)      | `ImportTypeFromDocuments`, `ImportTypesFromDocuments`                                                                                                                                           |
-| Devices and network        | `CreateDevice`, `CreateDeviceWithItem`, `DeleteDevice`, `CreateDeviceGroup`, `DeleteDeviceGroup`, `SetIpAddress`, `ConnectToSubnet`, `DisconnectFromSubnet`                                      |
+| Devices and network        | `CreateDevice`, `CreateDeviceWithItem`, `DeleteDevice`, `CreateDeviceGroup`, `DeleteDeviceGroup`, `PlugDeviceItem`, `DeleteDeviceItem`, `ChangeDeviceItemType`, `SetDeviceItemAttributes`, `CopyDeviceItemSettings`, `SetIpAddress`, `ConnectToSubnet`, `DisconnectFromSubnet`                                      |
 | CAx (AutomationML)         | `ImportCax`                                                                                                                                                                                     |
 | HMI, WinCC Unified (write) | `CreateHmiScreen`, `UpdateHmiScreen`, `DeleteHmiScreen`, `CreateHmiScreenItem`, `UpdateHmiScreenItem`, `SetHmiScreenItemProperties`, `CopyHmiItemStyle`, `SetHmiItemEventScript`, `DeleteHmiItemEventScript`, `DeleteHmiScreenItem`, `SetHmiTagDynamization`, `SetHmiScriptDynamization`, `SetHmiFlashingDynamization`, `DeleteHmiDynamization`, `CreateHmiFaceplate`, `SetHmiFaceplateInterface`, `CopyHmiScreen`, `CopyHmiScreens`, `SetHmiItemZOrder`, `CreateHmiTag`, `CreateHmiTags`, `UpdateHmiTags`, `DeleteHmiTags`, `SetHmiAlarms`, `DeleteHmiAlarms`, `SetHmiTextLists`, `ImportHmiScriptModules` |
 
