@@ -101,7 +101,8 @@ namespace TiaMcpServer.Siemens
             HmiScreenSnapshot source,
             string newScreenName,
             IReadOnlyList<KeyValuePair<string, string>> replacements,
-            ushort? screenNumber)
+            ushort? screenNumber,
+            string? groupPath = null)
         {
             return Operation.Run(_logger, nameof(WriteHmiScreenCopy), PortalErrorCode.CreateFailed,
                 () =>
@@ -117,7 +118,7 @@ namespace TiaMcpServer.Siemens
                     }
 
                     var sourceScreen = RequireHmiScreen(hmi, source.Name);
-                    var screens = ScreensHolding(hmi, sourceScreen);
+                    var screens = string.IsNullOrWhiteSpace(groupPath) ? ScreensHolding(hmi, sourceScreen) : ScreensOfGroup(hmi, groupPath);
                     var writer = new CopyWriter(replacements, source.TargetDefaults);
                     HmiScreen? screen = null;
 

@@ -2217,7 +2217,7 @@ Use the GetHmiScreenItems tool with these parameters:
         }
 
         [McpServerPrompt(Name = "CreateHmiScreen"), Description("Create a WinCC Unified screen")]
-        public static string CreateHmiScreen(string softwarePath, string name, string width = "", string height = "", string screenNumber = "")
+        public static string CreateHmiScreen(string softwarePath, string name, string width = "", string height = "", string screenNumber = "", string groupPath = "")
         {
             return $@"Create a new screen in a WinCC Unified HMI software.
 
@@ -2229,7 +2229,7 @@ Common parameter values:
 
 Use the CreateHmiScreen tool with these parameters:
 - softwarePath: {softwarePath}
-- name: {name}{OptionalParameter("width", width)}{OptionalParameter("height", height)}{OptionalParameter("screenNumber", screenNumber)}";
+- name: {name}{OptionalParameter("width", width)}{OptionalParameter("height", height)}{OptionalParameter("screenNumber", screenNumber)}{OptionalParameter("groupPath", groupPath)}";
         }
 
         [McpServerPrompt(Name = "UpdateHmiScreen"), Description("Change the size, screen number or background of a WinCC Unified screen")]
@@ -2247,6 +2247,26 @@ Common parameter values:
 Use the UpdateHmiScreen tool with these parameters:
 - softwarePath: {softwarePath}
 - screenName: {screenName}{OptionalParameter("width", width)}{OptionalParameter("height", height)}{OptionalParameter("screenNumber", screenNumber)}{OptionalParameter("properties", properties)}";
+        }
+
+        [McpServerPrompt(Name = "CreateHmiScreenGroup"), Description("Create a WinCC Unified screen group")]
+        public static string CreateHmiScreenGroup(string softwarePath, string name, string parentGroupPath = "")
+        {
+            return $@"Create a screen group (folder) in a WinCC Unified HMI software. New screens go into it with CreateHmiScreen, CopyHmiScreen or CopyHmiScreens 'groupPath'.
+
+Use the CreateHmiScreenGroup tool with these parameters:
+- softwarePath: {softwarePath}
+- name: {name}{OptionalParameter("parentGroupPath", parentGroupPath)}";
+        }
+
+        [McpServerPrompt(Name = "DeleteHmiScreenGroup"), Description("Delete an empty WinCC Unified screen group")]
+        public static string DeleteHmiScreenGroup(string softwarePath, string groupPath)
+        {
+            return $@"Delete an empty screen group of a WinCC Unified HMI software; a group with screens or subgroups is refused.
+
+Use the DeleteHmiScreenGroup tool with these parameters:
+- softwarePath: {softwarePath}
+- groupPath: {groupPath}";
         }
 
         [McpServerPrompt(Name = "DeleteHmiScreen"), Description("Delete a WinCC Unified screen")]
@@ -2499,7 +2519,7 @@ Use the UpdateHmiTags tool with these parameters:
         }
 
         [McpServerPrompt(Name = "CopyHmiScreen"), Description("Copy a WinCC Unified screen with text replacement")]
-        public static string CopyHmiScreen(string softwarePath, string screenName, string newScreenName, string replace = "", string screenNumber = "")
+        public static string CopyHmiScreen(string softwarePath, string screenName, string newScreenName, string replace = "", string screenNumber = "", string groupPath = "")
         {
             return $@"Copy a WinCC Unified screen to a new screen in the same folder, item by item with properties, texts, tag and script dynamizations, event scripts and faceplate interfaces. 'replace' rewrites text in every copied string, e.g. to make the screen of the next servo from the first one.
 
@@ -2513,7 +2533,7 @@ Common parameter values:
 Use the CopyHmiScreen tool with these parameters:
 - softwarePath: {softwarePath}
 - screenName: {screenName}
-- newScreenName: {newScreenName}{OptionalParameter("replace", replace)}{OptionalParameter("screenNumber", screenNumber)}";
+- newScreenName: {newScreenName}{OptionalParameter("replace", replace)}{OptionalParameter("screenNumber", screenNumber)}{OptionalParameter("groupPath", groupPath)}";
         }
 
         [McpServerPrompt(Name = "SetHmiItemZOrder"), Description("Bring WinCC Unified screen items to front or send them to back")]
@@ -2535,7 +2555,7 @@ Use the SetHmiItemZOrder tool with these parameters:
         }
 
         [McpServerPrompt(Name = "CopyHmiScreens"), Description("Make a numbered series of WinCC Unified screens from one screen")]
-        public static string CopyHmiScreens(string softwarePath, string screenName, string newScreenName, string from, string to, string replace = "", string screenNumberStart = "")
+        public static string CopyHmiScreens(string softwarePath, string screenName, string newScreenName, string from, string to, string replace = "", string screenNumberStart = "", string groupPath = "")
         {
             return $@"Make a numbered series of WinCC Unified screens from one screen, e.g. the screens of servo 2..60 from the screen of servo 1. %n% is the number, %n2%/%n3% the number with leading zeros. If the reply has 'nextNumber', call again with from=nextNumber.
 
@@ -2552,7 +2572,7 @@ Use the CopyHmiScreens tool with these parameters:
 - screenName: {screenName}
 - newScreenName: {newScreenName}
 - from: {from}
-- to: {to}{OptionalParameter("replace", replace)}{OptionalParameter("screenNumberStart", screenNumberStart)}";
+- to: {to}{OptionalParameter("replace", replace)}{OptionalParameter("screenNumberStart", screenNumberStart)}{OptionalParameter("groupPath", groupPath)}";
         }
 
         [McpServerPrompt(Name = "CompareHmiScreens"), Description("Compare two WinCC Unified screens item by item")]

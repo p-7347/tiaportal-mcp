@@ -317,7 +317,7 @@ namespace TiaMcpServer.Siemens
 
         private static IEnumerable<string> CreatableHmiItemKinds => HmiItemKinds.Keys.Concat(HmiMoreItemKinds.Keys);
 
-        public HmiScreen CreateHmiScreen(string softwarePath, string name, uint? width = null, uint? height = null, ushort? screenNumber = null)
+        public HmiScreen CreateHmiScreen(string softwarePath, string name, uint? width = null, uint? height = null, ushort? screenNumber = null, string? groupPath = null)
         {
             return Operation.Run(_logger, nameof(CreateHmiScreen), PortalErrorCode.CreateFailed,
                 () =>
@@ -332,7 +332,7 @@ namespace TiaMcpServer.Siemens
                             $"A screen named '{name}' already exists in '{softwarePath}'.");
                     }
 
-                    var screen = hmi.Screens.Create(name);
+                    var screen = ScreensOfGroup(hmi, groupPath).Create(name);
 
                     if (width.HasValue) screen.Width = width.Value;
                     if (height.HasValue) screen.Height = height.Value;

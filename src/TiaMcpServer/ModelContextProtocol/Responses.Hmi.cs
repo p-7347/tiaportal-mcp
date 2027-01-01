@@ -58,6 +58,9 @@ namespace TiaMcpServer.ModelContextProtocol
         public int? ScreenNumber { get; set; }
         public uint? Width { get; set; }
         public uint? Height { get; set; }
+
+        /// <summary>Screen group (folder) path, e.g. 'Station/Unit_1'; null at the top level.</summary>
+        public string? Group { get; set; }
     }
 
     public class ResponseHmiScreenUpdate : ResponseMessage

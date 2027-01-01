@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Added (HMI screen groups, owner's OK 2027-01-01)
+
+- `CreateHmiScreenGroup` / `DeleteHmiScreenGroup` (write, new tools): folders under a WinCC Unified HMI's screens; delete refuses a group that is not empty.
+- `CreateHmiScreen`, `CopyHmiScreen`, `CopyHmiScreens`: optional `groupPath` puts the new screen(s) into a screen group (copy-then-delete is the way to move a screen; Openness V20 has no move).
+- `GetHmiScreens`: `group` shows the folder of a screen inside a group.
+
 ### Added (drive parameters write, owner's OK 2026-12-29)
 
 - `SetDriveParameters` (write, new tool): change SINAMICS p parameters of Startdrive drives in the offline project only (`DriveParameter.Value`), same values on one or many drives (`devicePaths`, `deviceRegex`, `axes`). Every value is checked on every drive first (type, min/max, enum label -> code, r parameters refused); one problem = nothing changed. Old values saved as .tsv in the backup folder; a refused write puts back the values already written; values TIA rounds or limits are reported. Nothing online, nothing downloaded.
