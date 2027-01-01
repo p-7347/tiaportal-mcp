@@ -24,6 +24,23 @@ namespace TiaMcpServer.Siemens
             public string? DataType { get; set; }
             public string? Connection { get; set; }
             public string? PlcTag { get; set; }
+            public string? AcquisitionMode { get; set; }
+            public string? AcquisitionCycle { get; set; }
+            public string? Persistent { get; set; }
+            public string? Comment { get; set; }
+            public string? LinearScaling { get; set; }
+            public string? PlcStartValue { get; set; }
+            public string? PlcEndValue { get; set; }
+            public string? HmiStartValue { get; set; }
+            public string? HmiEndValue { get; set; }
+            public string? InitialValue { get; set; }
+            public string? MinValue { get; set; }
+            public string? MaxValue { get; set; }
+            public string? SubstituteValueUsage { get; set; }
+            public string? SubstituteValue { get; set; }
+
+            /// <summary>Culture of the comment to write, e.g. 'en-US'; empty = en-US or else the first project language.</summary>
+            public string? CommentLanguage { get; set; }
         }
 
         public sealed class HmiTagState
@@ -32,6 +49,23 @@ namespace TiaMcpServer.Siemens
             public string? DataType { get; set; }
             public string? Connection { get; set; }
             public string? PlcTag { get; set; }
+            public string? AcquisitionMode { get; set; }
+            public string? AcquisitionCycle { get; set; }
+            public string? Persistent { get; set; }
+            public string? Comment { get; set; }
+            public string? LinearScaling { get; set; }
+            public string? PlcStartValue { get; set; }
+            public string? PlcEndValue { get; set; }
+            public string? HmiStartValue { get; set; }
+            public string? HmiEndValue { get; set; }
+            public string? InitialValue { get; set; }
+            public string? MinValue { get; set; }
+            public string? MaxValue { get; set; }
+            public string? SubstituteValueUsage { get; set; }
+            public string? SubstituteValue { get; set; }
+
+            /// <summary>Backups of deleted tags: the table the tag was in.</summary>
+            public string? TagTable { get; set; }
         }
 
         public sealed class HmiTagUpdate
@@ -48,6 +82,9 @@ namespace TiaMcpServer.Siemens
             public List<HmiTagUpdate> Updated { get; set; } = new List<HmiTagUpdate>();
             public string? Backup { get; set; }
             public string? BackupWarning { get; set; }
+
+            /// <summary>Values that were not written, with the reason (e.g. a disabled field).</summary>
+            public List<string> Notes { get; set; } = new List<string>();
         }
 
         private const int MaxListedProblems = 20;
@@ -111,6 +148,11 @@ namespace TiaMcpServer.Siemens
                             continue;
                         }
 
+                        if (ExtraProblems(name, spec, problems))
+                        {
+                            continue;
+                        }
+
                         if (hmi.Tags.Find(name) != null)
                         {
                             if (skipExisting) result.Skipped.Add(name);
@@ -118,13 +160,11 @@ namespace TiaMcpServer.Siemens
                             continue;
                         }
 
-                        toCreate.Add(new HmiTagSpec
-                        {
-                            Name = name,
-                            DataType = spec.DataType?.Trim(),
-                            Connection = string.IsNullOrEmpty(plcTag) ? null : connection,
-                            PlcTag = plcTag
-                        });
+                        spec.Name = name;
+                        spec.DataType = spec.DataType?.Trim();
+                        spec.Connection = string.IsNullOrEmpty(plcTag) ? null : connection;
+                        spec.PlcTag = plcTag;
+                        toCreate.Add(spec);
                     }
 
                     ThrowIfProblems(problems, "Nothing was created");
@@ -136,9 +176,10 @@ namespace TiaMcpServer.Siemens
                         // Connection before PlcTag: the PLC tag is resolved against the connection.
                         if (!string.IsNullOrEmpty(spec.Connection)) tag.Connection = spec.Connection;
                         if (!string.IsNullOrEmpty(spec.PlcTag)) tag.PlcTag = spec.PlcTag;
-                        if (!string.IsNullOrEmpty(spec.DataType)) tag.DataType = spec.DataType;
+                        SetHmiTagDataType(tag, spec.DataType, result.Notes);
+                        var written = ApplyHmiTagExtras(tag, spec, result.Notes);
 
-                        result.Created.Add(DescribeHmiTagState(tag));
+                        result.Created.Add(DescribeHmiTagState(tag, written, spec.CommentLanguage));
                     }
 
                     return result;
@@ -181,9 +222,15 @@ namespace TiaMcpServer.Siemens
                             continue;
                         }
 
-                        if (string.IsNullOrWhiteSpace(spec.Connection) && string.IsNullOrWhiteSpace(spec.PlcTag) && string.IsNullOrWhiteSpace(spec.DataType))
+                        if (string.IsNullOrWhiteSpace(spec.Connection) && string.IsNullOrWhiteSpace(spec.PlcTag) && string.IsNullOrWhiteSpace(spec.DataType)
+                            && SpecExtras(spec).Count == 0)
                         {
-                            problems.Add($"'{name}': nothing to change (give connection, plcTag or dataType)");
+                            problems.Add($"'{name}': nothing to change (give connection, plcTag, dataType or another tag property)");
+                            continue;
+                        }
+
+                        if (ExtraProblems(name, spec, problems))
+                        {
                             continue;
                         }
 
@@ -206,9 +253,11 @@ namespace TiaMcpServer.Siemens
                     ThrowIfProblems(problems, "Nothing was changed");
 
                     var result = new HmiTagBatchResult();
-                    var before = found.Select(f => DescribeHmiTagState(f.Tag)).ToList();
+                    // The response shows the fields asked for; the backup keeps every field so it can be given back.
+                    var before = found.Select(f => DescribeHmiTagState(f.Tag, SpecExtras(f.Spec).Select(e => e.Key), f.Spec.CommentLanguage)).ToList();
+                    var full = found.Select(f => DescribeHmiTagState(f.Tag, AllHmiTagExtras, f.Spec.CommentLanguage)).ToList();
 
-                    var json = JsonSerializer.Serialize(new { softwarePath, tags = before }, new JsonSerializerOptions { WriteIndented = true });
+                    var json = JsonSerializer.Serialize(new { softwarePath, tags = full }, HmiTagBackupJson);
                     var backup = WriteBackup(toolName, found.Count == 1 ? $"HMI tag {found[0].Tag.Name}" : $"{found.Count} HMI tags",
                         true, file => System.IO.File.WriteAllText(file.FullName, json), "json");
                     result.Backup = backup.Path;
@@ -220,9 +269,15 @@ namespace TiaMcpServer.Siemens
 
                         if (!string.IsNullOrWhiteSpace(spec.Connection)) tag.Connection = spec.Connection!.Trim();
                         if (!string.IsNullOrWhiteSpace(spec.PlcTag)) tag.PlcTag = spec.PlcTag!.Trim();
-                        if (!string.IsNullOrWhiteSpace(spec.DataType)) tag.DataType = spec.DataType!.Trim();
+                        SetHmiTagDataType(tag, spec.DataType, result.Notes);
+                        ApplyHmiTagExtras(tag, spec, result.Notes);
 
-                        result.Updated.Add(new HmiTagUpdate { Name = tag.Name, Before = before[i], After = DescribeHmiTagState(tag) });
+                        result.Updated.Add(new HmiTagUpdate
+                        {
+                            Name = tag.Name,
+                            Before = before[i],
+                            After = DescribeHmiTagState(tag, SpecExtras(spec).Select(e => e.Key), spec.CommentLanguage)
+                        });
                     }
 
                     return result;
@@ -277,16 +332,14 @@ namespace TiaMcpServer.Siemens
                     }
 
                     var result = new HmiTagBatchResult();
-                    var before = found.Select(t => new
+                    var before = found.Select(t =>
                     {
-                        name = t.Name,
-                        dataType = t.DataType,
-                        connection = IsInternalHmiTag(t) ? null : t.Connection,
-                        plcTag = string.IsNullOrEmpty(t.PlcTag) ? null : t.PlcTag,
-                        tagTable = (t.Parent as HmiTagTable)?.Name
+                        var state = DescribeHmiTagState(t, AllHmiTagExtras);
+                        state.TagTable = t.Parent is HmiTagTable table ? HmiTagTablePath(table) : null;
+                        return state;
                     }).ToList();
 
-                    var json = JsonSerializer.Serialize(new { softwarePath, tags = before }, new JsonSerializerOptions { WriteIndented = true });
+                    var json = JsonSerializer.Serialize(new { softwarePath, tags = before }, HmiTagBackupJson);
                     var backup = WriteBackup(toolName, found.Count == 1 ? $"HMI tag {found[0].Name}" : $"{found.Count} HMI tags",
                         true, file => System.IO.File.WriteAllText(file.FullName, json), "json");
                     result.Backup = backup.Path;
@@ -307,13 +360,40 @@ namespace TiaMcpServer.Siemens
         private static bool IsInternalHmiTag(HmiTag tag) =>
             string.IsNullOrEmpty(tag.Connection) || tag.Connection.StartsWith("<", StringComparison.Ordinal);
 
-        private static HmiTagState DescribeHmiTagState(HmiTag tag) => new HmiTagState
+        /// <param name="extras">Extra fields to read as well (simple tags only), e.g. the ones a call changes.</param>
+        private static HmiTagState DescribeHmiTagState(HmiTag tag, IEnumerable<string>? extras = null, string? commentLanguage = null)
         {
-            Name = tag.Name,
-            DataType = tag.DataType,
-            Connection = IsInternalHmiTag(tag) ? null : tag.Connection,
-            PlcTag = string.IsNullOrEmpty(tag.PlcTag) ? null : tag.PlcTag
-        };
+            var state = new HmiTagState
+            {
+                Name = tag.Name,
+                DataType = tag.DataType,
+                Connection = IsInternalHmiTag(tag) ? null : tag.Connection,
+                PlcTag = string.IsNullOrEmpty(tag.PlcTag) ? null : tag.PlcTag
+            };
+
+            if (extras != null && tag.TagType == HmiTagType.Simple)
+            {
+                foreach (var key in extras)
+                {
+                    SetExtraOf(state, key, ReadHmiTagExtra(tag, key, commentLanguage));
+                }
+            }
+
+            return state;
+        }
+
+        /// <summary>Adds the problems of a spec's extra fields; true when there was one.</summary>
+        private static bool ExtraProblems(string name, HmiTagSpec spec, List<string> problems)
+        {
+            var found = SpecExtras(spec)
+                .Select(e => ValidateHmiTagExtra(e.Key, e.Value))
+                .Where(p => p != null)
+                .Select(p => $"'{name}': {p}")
+                .ToList();
+
+            problems.AddRange(found);
+            return found.Count > 0;
+        }
 
         private static void ThrowIfProblems(List<string> problems, string outcome)
         {
