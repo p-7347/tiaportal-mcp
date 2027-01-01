@@ -2856,6 +2856,75 @@ Use the SetDriveParameters tool with these parameters:
 - parameters: {parameters}{OptionalParameter("devicePaths", devicePaths)}{OptionalParameter("deviceRegex", deviceRegex)}{OptionalParameter("axes", axes)}{OptionalParameter("softwarePath", softwarePath)}";
         }
 
+        [McpServerPrompt(Name = "CompareDeviceItems"), Description("Compare hardware settings of several modules of the same type")]
+        public static string CompareDeviceItems(string deviceItemPaths, string include = "", string regexName = "", string onlyDifferences = "", string maxRows = "")
+        {
+            return $@"Compare module, submodule (fail-safe), channel and address settings of several modules side by side. Reads only.
+
+Common parameter values:
+- deviceItemPaths: e.g. 'Station1/DI 16x24VDC ST_1,Station2/DI 16x24VDC ST_1'
+- include: item, sub, channels, addresses
+- regexName: e.g. 'InputDelay|Failsafe_'
+
+Use the CompareDeviceItems tool with these parameters:
+- deviceItemPaths: {deviceItemPaths}{OptionalParameter("include", include)}{OptionalParameter("regexName", regexName)}{OptionalParameter("onlyDifferences", onlyDifferences)}{OptionalParameter("maxRows", maxRows)}";
+        }
+
+        [McpServerPrompt(Name = "SetDeviceItemAttributes"), Description("Change hardware settings of modules in the offline project")]
+        public static string SetDeviceItemAttributes(string deviceItemPaths, string attributes, string target = "", string confirm = "", string softwarePath = "")
+        {
+            return $@"Change module, submodule, channel, address, IP node or IO connector attributes in the offline project. Preview first (confirm=false), then write with confirm=true. Nothing is downloaded.
+
+Common parameter values:
+- attributes: JSON object, e.g. {{""ParameterSettings"": 0, ""InputDelay"": 5}}
+- target: item, sub, channel:0-3, address:0, node, ioconnector
+
+Use the SetDeviceItemAttributes tool with these parameters:
+- deviceItemPaths: {deviceItemPaths}
+- attributes: {attributes}{OptionalParameter("target", target)}{OptionalParameter("confirm", confirm)}{OptionalParameter("softwarePath", softwarePath)}";
+        }
+
+        [McpServerPrompt(Name = "CopyDeviceItemSettings"), Description("Copy hardware settings from one module to modules of the same type")]
+        public static string CopyDeviceItemSettings(string sourcePath, string targetPaths, string include = "", string regexName = "", string confirm = "")
+        {
+            return $@"Give modules the same settings as one source module of the same type. Per-module values (names, addresses, F-destination address, PN name) are never copied. Preview first (confirm=false), then write with confirm=true.
+
+Use the CopyDeviceItemSettings tool with these parameters:
+- sourcePath: {sourcePath}
+- targetPaths: {targetPaths}{OptionalParameter("include", include)}{OptionalParameter("regexName", regexName)}{OptionalParameter("confirm", confirm)}";
+        }
+
+        [McpServerPrompt(Name = "PlugDeviceItem"), Description("Plug a new module into a rack or station")]
+        public static string PlugDeviceItem(string containerPath, string typeIdentifier, string name, string positionNumber, string confirm = "")
+        {
+            return $@"Plug a new module into a free slot. Find the TypeIdentifier with FindHardwareCatalogEntries. confirm=false only checks; compile the hardware afterwards.
+
+Use the PlugDeviceItem tool with these parameters:
+- containerPath: {containerPath}
+- typeIdentifier: {typeIdentifier}
+- name: {name}
+- positionNumber: {positionNumber}{OptionalParameter("confirm", confirm)}";
+        }
+
+        [McpServerPrompt(Name = "DeleteDeviceItem"), Description("Remove a module from a rack or station")]
+        public static string DeleteDeviceItem(string deviceItemPath, string confirm = "", string softwarePath = "")
+        {
+            return $@"Remove a module. confirm=false shows its addresses and the PLC tags on them first; confirm=true deletes after a settings snapshot.
+
+Use the DeleteDeviceItem tool with these parameters:
+- deviceItemPath: {deviceItemPath}{OptionalParameter("confirm", confirm)}{OptionalParameter("softwarePath", softwarePath)}";
+        }
+
+        [McpServerPrompt(Name = "ChangeDeviceItemType"), Description("Change a module to another article number or firmware version")]
+        public static string ChangeDeviceItemType(string deviceItemPath, string typeIdentifier, string confirm = "")
+        {
+            return $@"Replace a module by another type or version of the same family (like 'Change device' in TIA). confirm=false previews.
+
+Use the ChangeDeviceItemType tool with these parameters:
+- deviceItemPath: {deviceItemPath}
+- typeIdentifier: {typeIdentifier}{OptionalParameter("confirm", confirm)}";
+        }
+
         [McpServerPrompt(Name = "GetDriveParameters"), Description("Read SINAMICS drive parameters (p/r) of one or more drives")]
         public static string GetDriveParameters(string parameters = "", string devicePaths = "", string deviceRegex = "", string axes = "", string softwarePath = "", string regexName = "", string onlyDifferences = "", string maxRows = "")
         {
