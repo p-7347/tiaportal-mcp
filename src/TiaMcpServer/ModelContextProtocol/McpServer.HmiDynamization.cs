@@ -1,6 +1,7 @@
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
 using System.Text.Json.Nodes;
@@ -74,6 +75,93 @@ namespace TiaMcpServer.ModelContextProtocol
                 var result = Portal.SetHmiTagDynamization(softwarePath, screenName, itemName, propertyName, tagName, mapping, formula, mappingMode);
                 return DynamizationWritten(MissingTagWarning(softwarePath, tagName) + $"'{itemName}.{propertyName}' on screen '{screenName}' follows HMI tag '{tagName}'.", result);
             });
+        }
+
+        [WriteTool]
+        [McpServerTool(Name = "SetHmiTagDynamizations", Title = "Set HMI tag dynamization on many items", Destructive = true, Idempotent = true, OpenWorld = false),
+         Description("Use to bind the same property of many WinCC Unified screen items to their own HMI tags in one call, e.g. 50 status lamps each to its status tag, with one shared mapping table. Items by 'itemRegex' (its groups build the tag name from 'tagName', e.g. itemRegex '^L_U(\\d+)_(\\d+)$' and tagName 'Diag_U{$1}_Process{$2}') or by an 'items' list. The mapping comes from 'mapping', 'formula' or 'mappingFromItem' (copy one item's table to all), or stays. Every item is checked first; one problem changes nothing. Run with preview true to see the item -> tag list first. Previous dynamizations go to one .json backup. Stops after about 40 s and lists the items left in 'notDone'; open the screen tab in TIA Portal first, binding is several times faster then")]
+        public static ResponseHmiBulkDynamization SetHmiTagDynamizations(
+            [Description(HmiPathDescription)] string softwarePath,
+            [Description("screenName: name of the screen, e.g. 'Door Overview'")] string screenName,
+            [Description("propertyName: the property to dynamize on every item, e.g. 'BackColor'")] string propertyName,
+            [Description("itemRegex: regular expression over the item names, e.g. '^L_U(\\d+)_(\\d+)$'; its groups ($1, ${name}) can be used in 'tagName'. Empty when 'items' is given")] string itemRegex = "",
+            [Description("tagName: HMI tag for each item, with $1, $2 or ${name} replaced by the groups of 'itemRegex', e.g. 'Diag_U{$1}_Process{$2}' (braces outside $ stay as they are). With 'items', the tag of entries that give none. Empty keeps the tag each item is bound to")] string tagName = "",
+            [Description("items: optional JSON array instead of itemRegex, e.g. '[{\"item\":\"Lamp_1\",\"tag\":\"Door1_Closed\"},{\"item\":\"Lamp_2\",\"tag\":\"Door2_Closed\"}]'; 'tag' may be left out to use 'tagName' or keep the bound tag")] string items = "",
+            [Description("mapping: optional JSON array of range entries for every item, as in 'SetHmiTagDynamization', e.g. '[{\"from\":0,\"to\":0,\"value\":\"#C8C8C8\"},{\"from\":1,\"to\":1,\"value\":\"#00FF00\"}]'. Empty (default) keeps each item's mapping")] string? mapping = null,
+            [Description("formula: optional value converter formula for every item instead of a mapping")] string? formula = null,
+            [Description("mappingMode: how 'mapping' is applied: 'replace' (default), 'add' or 'remove', as in 'SetHmiTagDynamization'")] string? mappingMode = null,
+            [Description("mappingFromItem: optional item on the same screen whose mapping table for this property is copied to every item, e.g. 'L_U6_0'")] string mappingFromItem = "",
+            [Description("preview: true lists the items with their tag before and after and writes nothing (default false)")] bool preview = false)
+        {
+            return Guarded(nameof(SetHmiTagDynamizations), () =>
+            {
+                var list = ParseItemTagList(items);
+                var result = Portal.SetHmiTagDynamizations(softwarePath, screenName, propertyName, itemRegex, list, tagName,
+                    mapping, formula, mappingMode, mappingFromItem, preview, TimeSpan.FromSeconds(40), nameof(SetHmiTagDynamizations));
+
+                var missing = result.MissingTags == null ? string.Empty
+                    : $" {result.MissingTags.Count} tag(s) do not exist in the HMI tag tables (TIA shows them red): {string.Join(", ", result.MissingTags.Take(10))}{(result.MissingTags.Count > 10 ? ", ..." : string.Empty)}.";
+                var timing = result.Items.Count == 0 ? string.Empty
+                    : $" {result.WriteMs / 1000.0:0.0} s writing, {result.WriteMs / Math.Max(1, result.Items.Count)} ms per item.";
+
+                return new ResponseHmiBulkDynamization
+                {
+                    Message = preview
+                        ? $"Preview: {result.Items.Count} item(s) of screen '{screenName}' would get '{propertyName}' bound as listed. Nothing was changed.{missing}"
+                        : $"{result.Items.Count} item(s) of screen '{screenName}': '{propertyName}' follows the listed tag.{timing}{missing}" +
+                          (result.StoppedReason != null ? $" Incomplete: {result.StoppedReason}." : string.Empty) + $" {SaveHint}" + BackupNote(result.Backup),
+                    Items = result.Items,
+                    NotDone = result.NotDone,
+                    MissingTags = result.MissingTags,
+                    StoppedReason = result.StoppedReason,
+                    ElapsedMs = result.ElapsedMs,
+                    WriteMs = preview ? (long?)null : result.WriteMs,
+                    Backup = result.Backup.Path,
+                    BackupWarning = result.Backup.Warning,
+                    Meta = preview ? new JsonObject { ["timestamp"] = DateTime.Now, ["success"] = true, ["preview"] = true } : OkMeta()
+                };
+            });
+        }
+
+        private static List<(string Item, string? Tag)>? ParseItemTagList(string items)
+        {
+            if (string.IsNullOrWhiteSpace(items))
+            {
+                return null;
+            }
+
+            try
+            {
+                using var document = System.Text.Json.JsonDocument.Parse(items);
+                if (document.RootElement.ValueKind != System.Text.Json.JsonValueKind.Array)
+                {
+                    throw new McpException("'items' must be a JSON array, e.g. [{\"item\":\"Lamp_1\",\"tag\":\"Door1_Closed\"}].");
+                }
+
+                var list = new List<(string Item, string? Tag)>();
+                foreach (var entry in document.RootElement.EnumerateArray())
+                {
+                    if (entry.ValueKind == System.Text.Json.JsonValueKind.String)
+                    {
+                        list.Add((entry.GetString() ?? string.Empty, null));
+                        continue;
+                    }
+
+                    var item = entry.TryGetProperty("item", out var i) ? i.GetString() : null;
+                    if (string.IsNullOrWhiteSpace(item))
+                    {
+                        throw new McpException("Every 'items' entry needs 'item', e.g. {\"item\":\"Lamp_1\",\"tag\":\"Door1_Closed\"}.");
+                    }
+
+                    list.Add((item!, entry.TryGetProperty("tag", out var t) ? t.GetString() : null));
+                }
+
+                return list;
+            }
+            catch (System.Text.Json.JsonException ex)
+            {
+                throw new McpException($"'items' is not valid JSON: {ex.Message}", ex);
+            }
         }
 
         [WriteTool]

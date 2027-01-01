@@ -15,7 +15,7 @@ namespace TiaMcpServer.ModelContextProtocol
     {
         #region hmi tag tables
 
-        [McpServerTool(Name = "GetHmiTagTables", Title = "Get HMI tag tables", ReadOnly = true, OpenWorld = false), Description("Get a list of HMI tag tables from a device's HMI software (Unified Comfort/Advanced Panels only - classic WinCC Comfort/Basic panels aren't supported by this tool). Read-only: there's no export tool for HMI tag tables, this Openness version doesn't expose one.")]
+        [McpServerTool(Name = "GetHmiTagTables", Title = "Get HMI tag tables", ReadOnly = true, OpenWorld = false), Description("Get a list of HMI tag tables from a device's HMI software (Unified Comfort/Advanced Panels only - classic WinCC Comfort/Basic panels aren't supported by this tool). A table inside a tag table group also shows its 'path' (groups and name). Read-only: there's no export tool for HMI tag tables, this Openness version doesn't expose one.")]
         public static ResponseHmiTagTables GetHmiTagTables(
             [Description("softwarePath: HMI software, e.g. 'HMI_1/HMI_RT_1'")] string softwarePath,
             [Description("regexName: defines the name or regular expression to find the tag table. Use empty string (default) to find all")] string regexName = "")
@@ -26,7 +26,11 @@ namespace TiaMcpServer.ModelContextProtocol
 
                 var responseList = list
                     .Where(table => table != null)
-                    .Select(table => new ResponseHmiTagTableInfo { Name = table.Name })
+                    .Select(table =>
+                    {
+                        var path = Portal.HmiTagTablePath(table);
+                        return new ResponseHmiTagTableInfo { Name = table.Name, Path = path == table.Name ? null : path };
+                    })
                     .ToList();
 
                 return new ResponseHmiTagTables
@@ -137,7 +141,8 @@ namespace TiaMcpServer.ModelContextProtocol
                         DisplayText = TiaMcpServer.Siemens.Portal.PlainText(Helper.FirstText(screen.DisplayName)),
                         ScreenNumber = screen.ScreenNumber,
                         Width = screen.Width,
-                        Height = screen.Height
+                        Height = screen.Height,
+                        Group = TiaMcpServer.Siemens.Portal.HmiScreenGroupOf(screen)
                     })
                     .ToList();
 

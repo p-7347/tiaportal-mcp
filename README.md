@@ -129,7 +129,7 @@ object of the same name, the current object is exported as XML to
 `<backup path>\<yyyyMMdd>\<time>_<tool>_<object>.xml` and the reply names the file (`backup`).
 Re-importing that file restores the old version even after the project was saved. An object TIA
 will not export (inconsistent) is changed anyway and the reply says why there is no backup.
-WinCC Unified screens cannot be exported, so `SetHmiTagDynamization`, `SetHmiScriptDynamization`,
+WinCC Unified screens cannot be exported, so `SetHmiTagDynamization`, `SetHmiTagDynamizations`, `SetHmiScriptDynamization`,
 `SetHmiFlashingDynamization` and `DeleteHmiDynamization` save the dynamization they change as a
 `.json` file in the same folder instead (and return it as `previous`).
 
@@ -144,7 +144,7 @@ a change summary.
 
 ## Tools
 
-213 tools total. Read-only/ungated tools (109) are always available; `--tools` can list fewer.
+220 tools total. Read-only/ungated tools (109) are always available; `--tools` can list fewer.
 
 | Area                          | Tools                                                                                                                                                                                                  |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -189,7 +189,7 @@ don't, and why).
 | Type documents (V21+)      | `ImportTypeFromDocuments`, `ImportTypesFromDocuments`                                                                                                                                           |
 | Devices and network        | `CreateDevice`, `CreateDeviceWithItem`, `DeleteDevice`, `CreateDeviceGroup`, `DeleteDeviceGroup`, `PlugDeviceItem`, `DeleteDeviceItem`, `ChangeDeviceItemType`, `SetDeviceItemAttributes`, `CopyDeviceItemSettings`, `SetIpAddress`, `ConnectToSubnet`, `DisconnectFromSubnet`                                      |
 | CAx (AutomationML)         | `ImportCax`                                                                                                                                                                                     |
-| HMI, WinCC Unified (write) | `CreateHmiScreen`, `UpdateHmiScreen`, `DeleteHmiScreen`, `CreateHmiScreenItem`, `UpdateHmiScreenItem`, `SetHmiScreenItemProperties`, `CopyHmiItemStyle`, `SetHmiItemEventScript`, `DeleteHmiItemEventScript`, `DeleteHmiScreenItem`, `SetHmiTagDynamization`, `SetHmiScriptDynamization`, `SetHmiFlashingDynamization`, `DeleteHmiDynamization`, `CreateHmiFaceplate`, `SetHmiFaceplateInterface`, `CopyHmiScreen`, `CopyHmiScreens`, `SetHmiItemZOrder`, `CreateHmiTag`, `CreateHmiTags`, `UpdateHmiTags`, `DeleteHmiTags`, `SetHmiAlarms`, `DeleteHmiAlarms`, `SetHmiTextLists`, `ImportHmiScriptModules`, `SetHmiConnection` |
+| HMI, WinCC Unified (write) | `CreateHmiScreen`, `UpdateHmiScreen`, `DeleteHmiScreen`, `CreateHmiScreenGroup`, `DeleteHmiScreenGroup`, `CreateHmiScreenItem`, `UpdateHmiScreenItem`, `SetHmiScreenItemProperties`, `CopyHmiItemStyle`, `SetHmiItemEventScript`, `DeleteHmiItemEventScript`, `DeleteHmiScreenItem`, `SetHmiTagDynamization`, `SetHmiScriptDynamization`, `SetHmiFlashingDynamization`, `DeleteHmiDynamization`, `CreateHmiFaceplate`, `SetHmiFaceplateInterface`, `CopyHmiScreen`, `CopyHmiScreens`, `SetHmiItemZOrder`, `CreateHmiTag`, `CreateHmiTags`, `UpdateHmiTags`, `DeleteHmiTags`, `CreateHmiTagTable`, `DeleteHmiTagTable`, `CreateHmiTagTableGroup`, `DeleteHmiTagTableGroup`, `SetHmiAlarms`, `DeleteHmiAlarms`, `SetHmiTextLists`, `ImportHmiScriptModules`, `SetHmiConnection` |
 
 `GetSoftwareTree` accepts a `sections` argument - any comma separated subset of
 `blocks,types,tags,watch,sources`, default `all` - to keep the output small on a large PLC.

@@ -27,4 +27,22 @@ namespace TiaMcpServer.ModelContextProtocol
 
         public string? BackupWarning { get; set; }
     }
+
+    public class ResponseHmiBulkDynamization : ResponseMessage
+    {
+        /// <summary>Each item with its tag before and after (or planned, in a preview).</summary>
+        public List<TiaMcpServer.Siemens.Portal.HmiBulkDynamizationItem>? Items { get; set; }
+
+        /// <summary>Items left when the time budget ran out; call again with these.</summary>
+        public List<string>? NotDone { get; set; }
+
+        /// <summary>Tags bound that are not in the HMI tag tables.</summary>
+        public List<string>? MissingTags { get; set; }
+
+        public string? StoppedReason { get; set; }
+        public long ElapsedMs { get; set; }
+        public long? WriteMs { get; set; }
+        public string? Backup { get; set; }
+        public string? BackupWarning { get; set; }
+    }
 }
