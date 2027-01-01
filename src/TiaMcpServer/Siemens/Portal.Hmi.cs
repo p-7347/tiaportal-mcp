@@ -74,6 +74,16 @@ namespace TiaMcpServer.Siemens
             var softwareContainer = GetSoftwareContainer(softwarePath);
             if (softwareContainer?.Software is HmiSoftware hmiSoftware)
             {
+                // A table name may itself hold '/' (e.g. 'I/O', or 'PLCTag/I/O' in a group): a table whose
+                // name or whole path ('GetHmiTagTables' path) is exactly that wins.
+                if (tagTablePath.Contains('/'))
+                {
+                    var wanted = tagTablePath.Trim();
+                    var whole = AllHmiTagTables(hmiSoftware).FirstOrDefault(t => t.Name.Equals(wanted, StringComparison.OrdinalIgnoreCase))
+                        ?? AllHmiTagTables(hmiSoftware).FirstOrDefault(t => HmiTagTablePath(t).Equals(wanted, StringComparison.OrdinalIgnoreCase));
+                    if (whole != null) return whole;
+                }
+
                 var parts = tagTablePath.Split(['/'], StringSplitOptions.RemoveEmptyEntries);
                 if (parts.Length == 0)
                 {
