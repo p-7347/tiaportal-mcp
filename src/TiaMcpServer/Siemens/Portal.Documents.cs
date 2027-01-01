@@ -911,7 +911,7 @@ namespace TiaMcpServer.Siemens
 
                     var rx = string.IsNullOrWhiteSpace(regexName)
                         ? null
-                        : new Regex(regexName, RegexOptions.Compiled);
+                        : new Regex(regexName, RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
                     // Consider .s7dcl as the primary index; .s7res is optional supplemental
                     var files = dir.GetFiles("*.s7dcl", SearchOption.TopDirectoryOnly);

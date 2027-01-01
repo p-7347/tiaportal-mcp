@@ -83,7 +83,7 @@ namespace TiaMcpServer.ModelContextProtocol
         public string? Kind { get; set; }
         public string? Path { get; set; }
 
-        /// <summary>DeleteBlock/DeleteType: XML export of the object taken just before the delete.</summary>
+        /// <summary>XML export (a file, or a folder for a group) of what was deleted, taken just before the delete.</summary>
         public string? Backup { get; set; }
 
         /// <summary>Why no backup was written, e.g. the object was inconsistent.</summary>
@@ -96,6 +96,12 @@ namespace TiaMcpServer.ModelContextProtocol
         public string? OldPath { get; set; }
         public string? NewName { get; set; }
         public string? NewPath { get; set; }
+
+        /// <summary>UpdateTag/UpdateUserConstant: XML export of the tag table taken just before the change.</summary>
+        public string? Backup { get; set; }
+
+        /// <summary>Why no backup was written.</summary>
+        public string? BackupWarning { get; set; }
     }
 
     public class ResponseImported : ResponseMessage
@@ -103,6 +109,12 @@ namespace TiaMcpServer.ModelContextProtocol
         public string? Kind { get; set; }
         public string? GroupPath { get; set; }
         public string? ImportPath { get; set; }
+
+        /// <summary>XML export of the object the import replaced, taken just before the import.</summary>
+        public string? Backup { get; set; }
+
+        /// <summary>Why no backup was written.</summary>
+        public string? BackupWarning { get; set; }
     }
 
     public class ResponseGenerateBlocks : ResponseMessage

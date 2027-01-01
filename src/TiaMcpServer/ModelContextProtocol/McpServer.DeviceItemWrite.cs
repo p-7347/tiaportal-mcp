@@ -158,13 +158,13 @@ namespace TiaMcpServer.ModelContextProtocol
 
         [WriteTool]
         [McpServerTool(Name = "ChangeDeviceItemType", Title = "Change device item type", Destructive = true, Idempotent = true, OpenWorld = false),
-         Description("Use to replace a module by another article number or firmware version of the same family, like 'Change device' in TIA, e.g. 'OrderNumber:6ES7 131-6BH00-0BA0/V1.1'. confirm=false (default) shows the current type and addresses; confirm=true changes and lists the addresses after. TIA refuses unknown types and other families")]
+         Description("Use to replace a module by another article number or firmware version of the same family, like 'Change device' in TIA, e.g. 'OrderNumber:6ES7 131-6BH00-0BA0/V1.1'. confirm=false (default) shows the current type and addresses; confirm=true saves the module's parameters (incl. submodules and channels) as a JSON 'backup', changes and lists the addresses after. TIA refuses unknown types and other families")]
         public static ResponseChangeDeviceItemType ChangeDeviceItemType(
             [Description("deviceItemPath: path of the module")] string deviceItemPath,
             [Description("typeIdentifier: new type from FindHardwareCatalogEntries")] string typeIdentifier,
             [Description("confirm: false (default) previews only; true changes")] bool confirm = false)
         {
-            (bool Executed, string OldType, string NewType, List<string> Addresses) Run() => Portal.ChangeDeviceItemType(deviceItemPath, typeIdentifier, confirm);
+            (bool Executed, string OldType, string NewType, List<string> Addresses, string? Backup) Run() => Portal.ChangeDeviceItemType(deviceItemPath, typeIdentifier, confirm);
             var result = confirm ? Guarded(nameof(ChangeDeviceItemType), Run) : RunChecked(nameof(ChangeDeviceItemType), Run);
             return new ResponseChangeDeviceItemType
             {
@@ -172,8 +172,10 @@ namespace TiaMcpServer.ModelContextProtocol
                 OldType = result.OldType,
                 NewType = result.NewType,
                 Addresses = result.Addresses.Count > 0 ? result.Addresses : null,
+                Backup = result.Backup,
                 Message = result.Executed
-                    ? $"'{deviceItemPath}' changed from {result.OldType} to {result.NewType}. Compile the hardware. {SaveHint}"
+                    ? $"'{deviceItemPath}' changed from {result.OldType} to {result.NewType}. Compile the hardware. {SaveHint}" +
+                      (result.Backup != null ? $" Old parameters saved to '{result.Backup}'." : string.Empty)
                     : $"Would change '{deviceItemPath}' from {result.OldType} to {typeIdentifier}. Call again with confirm=true.",
                 Meta = result.Executed ? OkMeta() : new JsonObject { ["timestamp"] = DateTime.Now, ["success"] = true }
             };

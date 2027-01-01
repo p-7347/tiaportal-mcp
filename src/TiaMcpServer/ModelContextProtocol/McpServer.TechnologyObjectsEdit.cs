@@ -190,7 +190,7 @@ namespace TiaMcpServer.ModelContextProtocol
         }
 
         [WriteTool]
-        [McpServerTool(Name = "CreateTechnologyObject", Title = "Create technology object", Destructive = false, Idempotent = false, OpenWorld = false),
+        [McpServerTool(Name = "CreateTechnologyObject", Title = "Create technology object", Destructive = true, Idempotent = false, OpenWorld = false),
          Description("Use to add a technology object to a PLC, e.g. a TO_SynchronousAxis or TO_PositioningAxis, with default settings; configure it afterwards with 'SetTechnologyObjectParameter(s)' and the drive in TIA Portal")]
         public static ResponseTechnologyObjectCreated CreateTechnologyObject(
             [Description("softwarePath: PLC software, e.g. 'PLC_1'")] string softwarePath,

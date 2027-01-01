@@ -149,7 +149,7 @@ namespace TiaMcpServer.Siemens
             }, ("deviceItemPath", deviceItemPath), ("confirm", confirm));
         }
 
-        public (bool Executed, string OldType, string NewType, List<string> Addresses) ChangeDeviceItemType(string deviceItemPath, string typeIdentifier, bool confirm)
+        public (bool Executed, string OldType, string NewType, List<string> Addresses, string? Backup) ChangeDeviceItemType(string deviceItemPath, string typeIdentifier, bool confirm)
         {
             return Operation.Run(_logger, nameof(ChangeDeviceItemType), PortalErrorCode.ImportFailed, () =>
             {
@@ -158,12 +158,33 @@ namespace TiaMcpServer.Siemens
                 var before = AllAddresses(item).Select(a => $"{a.Owner}: {a.Address.IoType} {a.Address.StartAddress} ({a.Address.Length} bit)").ToList();
                 if (!confirm)
                 {
-                    return (false, oldType, typeIdentifier, before);
+                    return (false, oldType, typeIdentifier, before, null);
                 }
 
+                // Same attribute snapshot as DeleteDeviceItem: the module, its submodules and
+                // channels, so parameters the new type resets can be set again by hand.
+                var targets = new List<AttrTarget> { new AttrTarget { Path = deviceItemPath, Key = "item", Label = item.Name, Obj = item } };
+                try
+                {
+                    foreach (DeviceItem child in item.DeviceItems)
+                    {
+                        targets.Add(new AttrTarget { Path = deviceItemPath, Key = "sub", Label = $"{item.Name} / {child.Name}", Obj = child });
+                    }
+
+                    foreach (var (owner, channel) in GetDeviceItemChannels(item))
+                    {
+                        targets.Add(new AttrTarget { Path = deviceItemPath, Key = "ch" + channel.Number, Label = $"{owner} channel {channel.Number}", Obj = channel, IsChannel = true });
+                    }
+                }
+                catch
+                {
+                    // snapshot of the module itself is enough
+                }
+
+                var backup = WriteAttributeSnapshot(nameof(ChangeDeviceItemType), targets);
                 item.ChangeType(typeIdentifier);
                 var after = AllAddresses(item).Select(a => $"{a.Owner}: {a.Address.IoType} {a.Address.StartAddress} ({a.Address.Length} bit)").ToList();
-                return (true, oldType, item.TypeIdentifier, after);
+                return (true, oldType, item.TypeIdentifier, after, backup);
             }, ("deviceItemPath", deviceItemPath), ("typeIdentifier", typeIdentifier));
         }
     }

@@ -120,15 +120,17 @@ namespace TiaMcpServer.ModelContextProtocol
 
         [WriteTool]
         [McpServerTool(Name = "DeleteHmiScreen", Title = "Delete HMI screen", Destructive = true, Idempotent = true, OpenWorld = false),
-         Description("Delete a WinCC Unified screen and all its items")]
+         Description("Delete a WinCC Unified screen and all its items. The screen is read first (properties, items, dynamizations, event scripts, as 'CopyHmiScreen' reads it) and saved as JSON, returned as 'backup'; Unified screens have no export, so this is a record to rebuild from, not an import file")]
         public static ResponseDeleted DeleteHmiScreen(
             [Description(HmiPathDescription)] string softwarePath,
             [Description("screenName: name of the screen to delete")] string screenName)
         {
+            var backup = BackupFirst(nameof(DeleteHmiScreen), () => Portal.BackupHmiScreen(softwarePath, screenName, nameof(DeleteHmiScreen)));
+
             return Guarded(nameof(DeleteHmiScreen), () =>
             {
                 Portal.DeleteHmiScreen(softwarePath, screenName);
-                return Deleted("HMI screen", screenName);
+                return WithBackup(Deleted("HMI screen", screenName), backup);
             });
         }
 
@@ -180,16 +182,18 @@ namespace TiaMcpServer.ModelContextProtocol
 
         [WriteTool]
         [McpServerTool(Name = "DeleteHmiScreenItem", Title = "Delete HMI screen item", Destructive = true, Idempotent = true, OpenWorld = false),
-         Description("Delete one item from a WinCC Unified screen")]
+         Description("Delete one item from a WinCC Unified screen. The item (properties, dynamizations, event scripts, faceplate interface) is saved first as JSON and returned as 'backup'")]
         public static ResponseDeleted DeleteHmiScreenItem(
             [Description(HmiPathDescription)] string softwarePath,
             [Description("screenName: name of the screen")] string screenName,
             [Description("itemName: name of the item to delete")] string itemName)
         {
+            var backup = BackupFirst(nameof(DeleteHmiScreenItem), () => Portal.BackupHmiScreenItem(softwarePath, screenName, itemName, nameof(DeleteHmiScreenItem)));
+
             return Guarded(nameof(DeleteHmiScreenItem), () =>
             {
                 Portal.DeleteHmiScreenItem(softwarePath, screenName, itemName);
-                return Deleted("HMI screen item", $"{screenName}/{itemName}");
+                return WithBackup(Deleted("HMI screen item", $"{screenName}/{itemName}"), backup);
             });
         }
 

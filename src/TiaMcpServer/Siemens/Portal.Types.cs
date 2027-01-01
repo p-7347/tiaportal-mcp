@@ -22,6 +22,12 @@ namespace TiaMcpServer.Siemens
 
         public PlcType? GetType(string softwarePath, string typePath)
         {
+            return GetTypeByLastSlash(softwarePath, typePath)
+                ?? FindWithSlashInName(typePath, (group, name) => GetPlcTypeGroupByPath(softwarePath, group)?.Types.Find(name));
+        }
+
+        private PlcType? GetTypeByLastSlash(string softwarePath, string typePath)
+        {
             _logger?.LogInformation($"Getting type by path: {typePath}");
 
             if (IsProjectNull())

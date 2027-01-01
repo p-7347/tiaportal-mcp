@@ -65,5 +65,8 @@ namespace TiaMcpServer.ModelContextProtocol
         public string? OldType { get; set; }
         public string? NewType { get; set; }
         public List<string>? Addresses { get; set; }
+
+        /// <summary>JSON snapshot of the module's parameters taken just before the change.</summary>
+        public string? Backup { get; set; }
     }
 }

@@ -362,15 +362,17 @@ namespace TiaMcpServer.ModelContextProtocol
 
         [WriteTool]
         [McpServerTool(Name = "DeleteTypeGroup", Title = "Delete type group", Destructive = true, Idempotent = true, OpenWorld = false),
-         Description("Delete a PLC data type group and everything inside it. The PLC data types system group itself cannot be deleted")]
+         Description("Delete a PLC data type group and everything inside it. Every type in it is saved first as XML into one folder, returned as 'backup', for re-import with 'ImportXmlType'; inconsistent types are named in 'backupWarning'. The PLC data types system group itself cannot be deleted")]
         public static ResponseDeleted DeleteTypeGroup(
             [Description("softwarePath: PLC software, e.g. 'PLC_1'")] string softwarePath,
             [Description("groupPath: root-relative path of the group to delete")] string groupPath)
         {
+            var backup = BackupFirst(nameof(DeleteTypeGroup), () => Portal.BackupTypeGroup(softwarePath, groupPath, nameof(DeleteTypeGroup)));
+
             return Guarded(nameof(DeleteTypeGroup), () =>
             {
                 Portal.DeleteTypeGroup(softwarePath, groupPath);
-                return Deleted("Type group", groupPath);
+                return WithBackup(Deleted("Type group", groupPath), backup);
             });
         }
 
