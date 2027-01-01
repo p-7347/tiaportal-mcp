@@ -5,6 +5,9 @@ namespace TiaMcpServer.ModelContextProtocol
     public class ResponseHmiTagTableInfo
     {
         public string? Name { get; set; }
+
+        /// <summary>Group path and name, e.g. 'Station/Unit_1', for a table inside a tag table group; empty at the top level.</summary>
+        public string? Path { get; set; }
     }
 
     public class ResponseHmiTagTables : ResponseMessage
@@ -180,6 +183,9 @@ namespace TiaMcpServer.ModelContextProtocol
 
         public string? Backup { get; set; }
         public string? BackupWarning { get; set; }
+
+        /// <summary>Values that were not written and why.</summary>
+        public List<string>? Notes { get; set; }
     }
 
     public class ResponseHmiTagWrite : ResponseMessage

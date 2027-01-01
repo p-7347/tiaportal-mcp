@@ -2375,6 +2375,17 @@ Use the SetHmiTagDynamization tool with these parameters:
 - tagName: {tagName}{OptionalParameter("mapping", mapping)}{OptionalParameter("formula", formula)}";
         }
 
+        [McpServerPrompt(Name = "SetHmiTagDynamizations"), Description("Bind the same property of many WinCC Unified screen items to their own tags")]
+        public static string SetHmiTagDynamizations(string softwarePath, string screenName, string propertyName, string itemRegex = "", string tagName = "", string items = "", string? mapping = null, string? formula = null, string? mappingMode = null, string mappingFromItem = "", string preview = "")
+        {
+            return $@"Bind the same property of many WinCC Unified screen items to their own HMI tags, e.g. status lamps, with one shared mapping table. Open the screen tab in TIA Portal first (binding is several times faster then) and run with preview true first to check the item -> tag list.
+
+Use the SetHmiTagDynamizations tool with these parameters:
+- softwarePath: {softwarePath}
+- screenName: {screenName}
+- propertyName: {propertyName}{OptionalParameter("itemRegex", itemRegex)}{OptionalParameter("tagName", tagName)}{OptionalParameter("items", items)}{OptionalParameter("mapping", mapping)}{OptionalParameter("formula", formula)}{OptionalParameter("mappingMode", mappingMode)}{OptionalParameter("mappingFromItem", mappingFromItem)}{OptionalParameter("preview", preview)}";
+        }
+
         [McpServerPrompt(Name = "SetHmiScriptDynamization"), Description("Compute a screen item property with a script")]
         public static string SetHmiScriptDynamization(string softwarePath, string screenName, string itemName, string propertyName, string scriptCode, string triggerType = "", string triggerTags = "", string triggerCycle = "", string globalDefinitionCode = "")
         {
@@ -3370,6 +3381,46 @@ Common parameter values:
 
 Use the DeleteHmiTags tool with these parameters:
 - softwarePath: {softwarePath}";
+        }
+
+        [McpServerPrompt(Name = "CreateHmiTagTable"), Description("Create a WinCC Unified HMI tag table")]
+        public static string CreateHmiTagTable(string softwarePath, string name, string groupPath = "")
+        {
+            return $@"Create a WinCC Unified HMI tag table. Check the existing tables with GetHmiTagTables first; table names are unique in the whole HMI software.
+
+Use the CreateHmiTagTable tool with these parameters:
+- softwarePath: {softwarePath}
+- name: {name}{OptionalParameter("groupPath", groupPath)}";
+        }
+
+        [McpServerPrompt(Name = "DeleteHmiTagTable"), Description("Delete a WinCC Unified HMI tag table")]
+        public static string DeleteHmiTagTable(string softwarePath, string tagTablePath, string deleteTags = "")
+        {
+            return $@"Delete a WinCC Unified HMI tag table. A table with tags is refused unless deleteTags is true; the tags are saved as a .json backup first. Check with GetHmiTagUsage that nothing uses them.
+
+Use the DeleteHmiTagTable tool with these parameters:
+- softwarePath: {softwarePath}
+- tagTablePath: {tagTablePath}{OptionalParameter("deleteTags", deleteTags)}";
+        }
+
+        [McpServerPrompt(Name = "CreateHmiTagTableGroup"), Description("Create a WinCC Unified HMI tag table group")]
+        public static string CreateHmiTagTableGroup(string softwarePath, string name, string parentGroupPath = "")
+        {
+            return $@"Create a folder (group) for WinCC Unified HMI tag tables.
+
+Use the CreateHmiTagTableGroup tool with these parameters:
+- softwarePath: {softwarePath}
+- name: {name}{OptionalParameter("parentGroupPath", parentGroupPath)}";
+        }
+
+        [McpServerPrompt(Name = "DeleteHmiTagTableGroup"), Description("Delete a WinCC Unified HMI tag table group")]
+        public static string DeleteHmiTagTableGroup(string softwarePath, string groupPath, string deleteContents = "")
+        {
+            return $@"Delete a WinCC Unified HMI tag table group. A group that is not empty is refused unless deleteContents is true; its tags are saved as a .json backup first.
+
+Use the DeleteHmiTagTableGroup tool with these parameters:
+- softwarePath: {softwarePath}
+- groupPath: {groupPath}{OptionalParameter("deleteContents", deleteContents)}";
         }
 
         [McpServerPrompt(Name = "SetHmiAlarms"), Description("Create or change WinCC Unified alarms")]
