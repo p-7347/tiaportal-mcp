@@ -131,19 +131,24 @@ namespace TiaMcpServer.ModelContextProtocol
         }
 
         [McpServerTool(Name = "ExportPlcAsDocuments", Title = "Export PLC as documents", Destructive = true, Idempotent = true, OpenWorld = false),
-         Description("Write a whole PLC software to one folder tree that mirrors the project, ready to commit: program blocks and PLC data types as readable SIMATIC Source Documents where TIA Portal supports them, tag tables and watch tables as XML, each below its localised system folder. Replaces running the four bulk exports separately. Objects that cannot be exported are reported instead of failing the snapshot")]
+         Description("Write a whole PLC software to one folder tree that mirrors the project, ready to commit: program blocks and PLC data types as readable SIMATIC Source Documents where TIA Portal supports them, tag tables and watch tables as XML, each below its localised system folder. Replaces running the four bulk exports separately. Objects that cannot be exported are reported instead of failing the snapshot. Stops after about 30-40 s with 'nextStartAt': call again with startAt=nextStartAt until it is absent")]
         public static ResponseSourceTree ExportPlcAsDocuments(
             [Description("softwarePath: PLC software, e.g. 'PLC_1'")] string softwarePath,
-            [Description("exportPath: absolute directory for the tree; files of the same name are overwritten")] string exportPath)
+            [Description("exportPath: absolute directory for the tree; files of the same name are overwritten")] string exportPath,
+            [Description("startAt: continue a snapshot that stopped on time: the 'nextStartAt' of the previous call (default 0)")] int startAt = 0)
         {
             try
             {
-                var result = Portal.ExportPlcAsDocuments(softwarePath, exportPath);
+                var result = Portal.ExportPlcAsDocuments(softwarePath, exportPath, startAt, ExportBudget);
 
                 return new ResponseSourceTree
                 {
                     Message = $"Snapshot of '{softwarePath}' written to '{exportPath}': {result.TotalWritten} object(s), " +
-                              $"{result.Skipped.Count} skipped, {result.Failures.Count} failed",
+                              $"{result.Skipped.Count} skipped, {result.Failures.Count} failed" +
+                              (result.NextStartAt.HasValue
+                                  ? $". Stopped at object {result.NextStartAt.Value} to stay inside the client timeout - call again with startAt={result.NextStartAt.Value}"
+                                  : string.Empty),
+                    NextStartAt = result.NextStartAt,
                     Directory = result.Directory,
                     Written = result.Written,
                     Formats = result.Formats,
@@ -217,51 +222,55 @@ namespace TiaMcpServer.ModelContextProtocol
         }
 
         [McpServerTool(Name = "ExportSourceBlocks", Title = "Export blocks as source", Destructive = true, Idempotent = true, OpenWorld = false),
-         Description("Write every program block below a block group, including all subgroups, as TIA Portal external source files. Blocks with no source form (LAD, FBD, GRAPH), inconsistent blocks and know-how protected ones are reported in 'Skipped' instead of failing the run. The recursive counterpart to 'ExportSourceBlock'")]
+         Description("Write every program block below a block group, including all subgroups, as TIA Portal external source files. Blocks with no source form (LAD, FBD, GRAPH), inconsistent blocks and know-how protected ones are reported in 'Skipped' instead of failing the run. The recursive counterpart to 'ExportSourceBlock'. Stops after about 30-40 s with 'nextStartAt': call again with startAt=nextStartAt")]
         public static ResponseGeneratedSources ExportSourceBlocks(
             [Description("softwarePath: PLC software, e.g. 'PLC_1'")] string softwarePath,
             [Description("groupPath: root-relative path of the block group to export recursively, e.g. '0_OBs'. Empty means all blocks below 'Program blocks'")] string groupPath,
             [Description("exportPath: absolute directory for the files; files of the same name are overwritten")] string exportPath,
             [Description("withDependencies: also write every object each block uses into its file. Default false, which keeps one object per file")] bool withDependencies = false,
-            [Description("preservePath: mirror the project groups below '<exportPath>/Program blocks'. Default false, which writes straight into exportPath, so blocks of the same name in different groups overwrite each other")] bool preservePath = false)
+            [Description("preservePath: mirror the project groups below '<exportPath>/Program blocks'. Default false, which writes straight into exportPath, so blocks of the same name in different groups overwrite each other")] bool preservePath = false,
+            [Description("startAt: continue a run that stopped on time: the 'nextStartAt' of the previous call (default 0)")] int startAt = 0)
         {
             return GeneratedMany(
-                () => Portal.ExportSourceBlocks(softwarePath, groupPath, exportPath, withDependencies, preservePath),
+                () => Portal.ExportSourceBlocks(softwarePath, groupPath, exportPath, withDependencies, preservePath, startAt, ExportBudget),
                 $"Block sources below '{groupPath}'",
                 exportPath);
         }
 
         [McpServerTool(Name = "ExportSourceTypes", Title = "Export types as source", Destructive = true, Idempotent = true, OpenWorld = false),
-         Description("Write every PLC data type below a type group, including all subgroups, as '*.udt' external source files. Inconsistent and know-how protected types are reported in 'Skipped' instead of failing the run. The recursive counterpart to 'ExportSourceType'")]
+         Description("Write every PLC data type below a type group, including all subgroups, as '*.udt' external source files. Inconsistent and know-how protected types are reported in 'Skipped' instead of failing the run. The recursive counterpart to 'ExportSourceType'. Stops after about 30-40 s with 'nextStartAt': call again with startAt=nextStartAt")]
         public static ResponseGeneratedSources ExportSourceTypes(
             [Description("softwarePath: PLC software, e.g. 'PLC_1'")] string softwarePath,
             [Description("groupPath: root-relative path of the type group to export recursively, e.g. 'Common'. Empty means all types below 'PLC data types'")] string groupPath,
             [Description("exportPath: absolute directory for the files; files of the same name are overwritten")] string exportPath,
             [Description("withDependencies: also write every data type each one uses into its file. Default false")] bool withDependencies = false,
-            [Description("preservePath: mirror the project groups below '<exportPath>/PLC data types'. Default false, which writes straight into exportPath, so types of the same name in different groups overwrite each other")] bool preservePath = false)
+            [Description("preservePath: mirror the project groups below '<exportPath>/PLC data types'. Default false, which writes straight into exportPath, so types of the same name in different groups overwrite each other")] bool preservePath = false,
+            [Description("startAt: continue a run that stopped on time: the 'nextStartAt' of the previous call (default 0)")] int startAt = 0)
         {
             return GeneratedMany(
-                () => Portal.ExportSourceTypes(softwarePath, groupPath, exportPath, withDependencies, preservePath),
+                () => Portal.ExportSourceTypes(softwarePath, groupPath, exportPath, withDependencies, preservePath, startAt, ExportBudget),
                 $"Type sources below '{groupPath}'",
                 exportPath);
         }
 
         [McpServerTool(Name = "ExportSources", Title = "Export sources", Destructive = true, Idempotent = true, OpenWorld = false),
-         Description("Write every block and PLC data type of one PLC as external source files into '<exportPath>/Program blocks/...' and '<exportPath>/PLC data types/...', mirroring the groups, one file each; 'ImportSources' reads it back. LAD, FBD, GRAPH, inconsistent and know-how protected objects are listed in 'Skipped'")]
+         Description("Write every block and PLC data type of one PLC as external source files into '<exportPath>/Program blocks/...' and '<exportPath>/PLC data types/...', mirroring the groups, one file each; 'ImportSources' reads it back. LAD, FBD, GRAPH, inconsistent and know-how protected objects are listed in 'Skipped'. Stops after about 30-40 s with 'nextStartAt': call again with startAt=nextStartAt and the same regexName")]
         public static ResponseGeneratedSources ExportSources(
             [Description("softwarePath: PLC software, e.g. 'PLC_1'")] string softwarePath,
             [Description("exportPath: absolute directory for the tree; files of the same name are overwritten")] string exportPath,
             [Description("regexName: optional regular expression, exports only objects whose name matches. Empty means all")] string regexName = "",
-            [Description("withDependencies: also write every object each one uses into its file. Default false, which keeps one object per file")] bool withDependencies = false)
+            [Description("withDependencies: also write every object each one uses into its file. Default false, which keeps one object per file")] bool withDependencies = false,
+            [Description("startAt: continue a run that stopped on time: the 'nextStartAt' of the previous call (default 0)")] int startAt = 0)
         {
             try
             {
-                var result = Portal.ExportSources(softwarePath, exportPath, regexName, withDependencies);
+                var result = Portal.ExportSources(softwarePath, exportPath, regexName, withDependencies, startAt, ExportBudget);
 
                 return new ResponseGeneratedSources
                 {
                     Message = $"Sources of '{softwarePath}' written to '{exportPath}': {result.Files.Count} file(s), " +
-                              $"{result.Skipped.Count} skipped, {result.Failures.Count} failed",
+                              $"{result.Skipped.Count} skipped, {result.Failures.Count} failed" + StoppedOnTime(result),
+                    NextStartAt = result.NextStartAt,
                     Directory = result.Directory,
                     Written = result.Written,
                     Items = result.Files.Select(ToGeneratedSourceItem).ToList(),
@@ -285,6 +294,14 @@ namespace TiaMcpServer.ModelContextProtocol
             }
         }
 
+        /// <summary>Time after which the bulk source exports stop and answer with 'nextStartAt'.</summary>
+        private static readonly TimeSpan ExportBudget = TimeSpan.FromSeconds(30);
+
+        private static string StoppedOnTime(GeneratedSourcesResult result) =>
+            result.NextStartAt.HasValue
+                ? $". Stopped at object {result.NextStartAt.Value} to stay inside the client timeout - call again with startAt={result.NextStartAt.Value}"
+                : string.Empty;
+
         /// <summary>Shared response shaping for the two recursive group generators.</summary>
         private static ResponseGeneratedSources GeneratedMany(Func<GeneratedSourcesResult> generate, string what, string exportPath)
         {
@@ -295,7 +312,8 @@ namespace TiaMcpServer.ModelContextProtocol
                 return new ResponseGeneratedSources
                 {
                     Message = $"{what} written to '{exportPath}': {result.Files.Count} file(s), " +
-                              $"{result.Skipped.Count} skipped, {result.Failures.Count} failed",
+                              $"{result.Skipped.Count} skipped, {result.Failures.Count} failed" + StoppedOnTime(result),
+                    NextStartAt = result.NextStartAt,
                     Directory = result.Directory,
                     Written = result.Written,
                     Items = result.Files.Select(ToGeneratedSourceItem).ToList(),

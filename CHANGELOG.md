@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Changed (audit round 2, owner's OK 2027-01-01)
+
+- Tools that take `softwarePath` now answer an error ("Not connected to TIA Portal. Call 'Connect' first" / "No project is open") instead of an empty list reported as success when no TIA Portal is attached or no project is open.
+- `ExportXmlTypes`, `ExportSourceBlocks`, `ExportSourceTypes`, `ExportSources`, `ExportBlocksAsDocuments`, `ExportTypesAsDocuments` and `ExportPlcAsDocuments` stop after about 30 s and answer `nextStartAt`, like `ExportXmlBlocks`: call again with the new optional argument `startAt` to continue (`ExportPlcAsDocuments` counts blocks, types, tag tables, watch tables in that order). Without a stop the reply is unchanged.
+
 ### Changed (audit round 1, owner's OK 2027-01-01)
 
 - Backups before 23 more delete/replace tools (reply fields `backup` / `backupWarning`, additive): `DeleteBlockGroup`/`DeleteTypeGroup` (every block/type as XML into one folder; inconsistent ones named), `DeleteTag`/`UpdateTag`/`DeleteUserConstant`/`UpdateUserConstant`/`DeleteTagTable` (the tag table XML), `DeleteTagTableGroup`, `ImportXmlTagTable` (the table it replaces), `DeleteWatchTable`/`DeleteWatchTableGroup`/`ImportWatchTable`, `ImportFromDocuments`/`ImportBlocksFromDocuments`/`ImportTypeFromDocuments`/`ImportTypesFromDocuments` (the blocks/types of the same name), `DeleteDevice`/`DeleteDeviceGroup` (CAx .aml, hardware only; a PLC's program is noted as not included), `ChangeDeviceItemType` (module parameter JSON like `DeleteDeviceItem`), `DeleteHmiScreen`/`DeleteHmiScreenItem` (JSON record of the screen/item as `CopyHmiScreen` reads it; Unified screens have no export). New backups run before the tool transaction and never stop the change.

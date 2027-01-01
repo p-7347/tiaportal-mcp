@@ -503,7 +503,7 @@ namespace TiaMcpServer.Siemens
         /// inherits their skip-and-continue behaviour: one object that cannot be exported does
         /// not lose the rest of the snapshot.
         /// </summary>
-        public SourceTreeResult ExportPlcAsDocuments(string softwarePath, string exportPath)
+        public SourceTreeResult ExportPlcAsDocuments(string softwarePath, string exportPath, int startAt = 0, TimeSpan? budget = null)
         {
             return Operation.Run(_logger, nameof(ExportPlcAsDocuments), PortalErrorCode.ExportFailed,
                 () =>
@@ -514,57 +514,95 @@ namespace TiaMcpServer.Siemens
 
                     var result = new SourceTreeResult { Directory = exportPath };
 
+                    // One position across all areas (blocks, types, tag tables, watch tables, in
+                    // that order), so a run stopped on time continues where it stopped.
+                    startAt = Math.Max(0, startAt);
+                    var clock = System.Diagnostics.Stopwatch.StartNew();
+                    TimeSpan? Left() => budget.HasValue
+                        ? (budget.Value > clock.Elapsed ? budget.Value - clock.Elapsed : TimeSpan.Zero)
+                        : (TimeSpan?)null;
+                    var offset = 0;
+
                     // Blocks: documents when the Portal is new enough, XML otherwise, since a
                     // snapshot missing every block would be worse than a less readable one.
-                    if (Engineering.TiaMajorVersion >= 20)
+                    var blockCount = GetBlocks(softwarePath, string.Empty).Count;
+                    if (startAt < offset + blockCount)
                     {
-                        var (blocks, blockFailures) = ExportBlocksAsDocuments(softwarePath, exportPath, string.Empty, preservePath: true);
+                        var documents = Engineering.TiaMajorVersion >= 20;
+                        var (blocks, blockFailures, next) = documents
+                            ? ExportBlocksAsDocumentsPaged(softwarePath, exportPath, string.Empty, true, startAt - offset, Left())
+                            : ExportXmlBlocksPaged(softwarePath, exportPath, string.Empty, true, startAt - offset, Left());
 
-                        Record(result, "blocks", "document", blocks.Count);
+                        Record(result, "blocks", documents ? "document" : "xml", blocks.Count);
                         result.Failures.AddRange(blockFailures.Select(f => $"block {f}"));
+
+                        if (next.HasValue)
+                        {
+                            result.NextStartAt = offset + next.Value;
+                            return Finish(result, softwarePath, exportPath);
+                        }
                     }
-                    else
+                    offset += blockCount;
+
+                    var typeCount = GetTypes(softwarePath, string.Empty).Count;
+                    if (startAt < offset + typeCount)
                     {
-                        var (blocks, blockFailures) = ExportXmlBlocks(softwarePath, exportPath, string.Empty, preservePath: true);
+                        int? next;
+                        if (Engineering.TiaMajorVersion >= MinVersionForTypeDocuments)
+                        {
+                            var types = ExportTypesAsDocuments(softwarePath, exportPath, string.Empty, true, Math.Max(0, startAt - offset), Left());
 
-                        Record(result, "blocks", "xml", blocks.Count);
-                        result.Failures.AddRange(blockFailures.Select(f => $"block {f}"));
+                            Record(result, "types", "document", types.Exported.Count);
+                            result.Skipped.AddRange(types.Inconsistent.Select(t => $"type {GetTypePath(t)}: inconsistent"));
+                            result.Failures.AddRange(types.Failures.Select(f => $"type {f}"));
+                            next = types.NextStartAt;
+                        }
+                        else
+                        {
+                            var (types, typeFailures, typeNext) = ExportXmlTypesPaged(softwarePath, exportPath, string.Empty, true, Math.Max(0, startAt - offset), Left());
+
+                            Record(result, "types", "xml", types.Count);
+                            result.Failures.AddRange(typeFailures.Select(f => $"type {f}"));
+                            next = typeNext;
+                        }
+
+                        if (next.HasValue)
+                        {
+                            result.NextStartAt = offset + next.Value;
+                            return Finish(result, softwarePath, exportPath);
+                        }
                     }
-
-                    if (Engineering.TiaMajorVersion >= MinVersionForTypeDocuments)
-                    {
-                        var types = ExportTypesAsDocuments(softwarePath, exportPath, string.Empty, preservePath: true);
-
-                        Record(result, "types", "document", types.Exported.Count);
-                        result.Skipped.AddRange(types.Inconsistent.Select(t => $"type {GetTypePath(t)}: inconsistent"));
-                        result.Failures.AddRange(types.Failures.Select(f => $"type {f}"));
-                    }
-                    else
-                    {
-                        var (types, typeFailures) = ExportXmlTypes(softwarePath, exportPath, string.Empty, preservePath: true);
-
-                        Record(result, "types", "xml", types.Count);
-                        result.Failures.AddRange(typeFailures.Select(f => $"type {f}"));
-                    }
+                    offset += typeCount;
 
                     // Tag and watch tables have no document format in V21; XML is all there is.
+                    var tagTables = GetTagTables(softwarePath).ToList();
                     Record(result, "tagTables", "xml", ExportEach(
-                        GetTagTables(softwarePath).Select(t => (GetTagTablePath(t), (Action)(() => ExportXmlTagTable(softwarePath, GetTagTablePath(t), exportPath, preservePath: true)))),
+                        tagTables.Select(t => (GetTagTablePath(t), (Action)(() => ExportXmlTagTable(softwarePath, GetTagTablePath(t), exportPath, preservePath: true)))),
                         "tag table",
-                        result));
+                        result, offset, startAt, clock, budget));
+                    if (result.NextStartAt.HasValue)
+                    {
+                        return Finish(result, softwarePath, exportPath);
+                    }
+                    offset += tagTables.Count;
 
                     Record(result, "watchTables", "xml", ExportEach(
                         GetWatchTables(softwarePath).Select(t => (GetWatchTablePath(t), (Action)(() => ExportXmlWatchTable(softwarePath, GetWatchTablePath(t), exportPath, preservePath: true)))),
                         "watch table",
-                        result));
+                        result, offset, startAt, clock, budget));
 
-                    _logger?.LogInformation(
-                        "Source tree for '{Software}' written to '{Directory}': {Written} object(s), {Skipped} skipped, {Failed} failed",
-                        softwarePath, exportPath, result.TotalWritten, result.Skipped.Count, result.Failures.Count);
-
-                    return result;
+                    return Finish(result, softwarePath, exportPath);
                 },
                 ("softwarePath", softwarePath), ("exportPath", exportPath));
+        }
+
+        private SourceTreeResult Finish(SourceTreeResult result, string softwarePath, string exportPath)
+        {
+            _logger?.LogInformation(
+                "Source tree for '{Software}' written to '{Directory}': {Written} object(s), {Skipped} skipped, {Failed} failed, next {Next}",
+                softwarePath, exportPath, result.TotalWritten, result.Skipped.Count, result.Failures.Count, result.NextStartAt);
+
+            return result;
         }
 
         private static void Record(SourceTreeResult result, string area, string format, int count)
@@ -577,12 +615,27 @@ namespace TiaMcpServer.Siemens
         /// Runs one export per object, collecting failures instead of aborting - the table
         /// exporters throw per object, unlike the bulk block and type exporters.
         /// </summary>
-        private int ExportEach(IEnumerable<(string Path, Action Export)> items, string kind, SourceTreeResult result)
+        private int ExportEach(IEnumerable<(string Path, Action Export)> items, string kind, SourceTreeResult result,
+            int offset = 0, int startAt = 0, System.Diagnostics.Stopwatch? clock = null, TimeSpan? budget = null)
         {
             var written = 0;
+            var position = offset;
 
             foreach (var item in items)
             {
+                var current = position++;
+
+                if (current < startAt)
+                {
+                    continue;
+                }
+
+                if (budget.HasValue && clock != null && clock.Elapsed > budget.Value)
+                {
+                    result.NextStartAt = current;
+                    break;
+                }
+
                 try
                 {
                     item.Export();
@@ -761,7 +814,7 @@ namespace TiaMcpServer.Siemens
         /// Skip-and-continue throughout: one object Openness refuses does not lose the rest, and
         /// every omission is reported with its reason rather than swallowed.
         /// </summary>
-        public GeneratedSourcesResult ExportSources(string softwarePath, string exportPath, string regexName = "", bool withDependencies = false)
+        public GeneratedSourcesResult ExportSources(string softwarePath, string exportPath, string regexName = "", bool withDependencies = false, int startAt = 0, TimeSpan? budget = null)
         {
             return Operation.Run(_logger, nameof(ExportSources), PortalErrorCode.ExportFailed,
                 () =>
@@ -770,7 +823,7 @@ namespace TiaMcpServer.Siemens
                     Operation.RequireAbsolutePath(exportPath);
                     var group = GetSourceSystemGroup(softwarePath);
 
-                    var result = new GeneratedSourcesResult { Directory = exportPath };
+                    var result = new GeneratedSourcesResult { Directory = exportPath, StartAt = Math.Max(0, startAt), Budget = budget };
 
                     GenerateBlocks(result, group, GetBlocks(softwarePath, regexName), exportPath, withDependencies, preservePath: true);
                     GenerateTypes(result, group, GetTypes(softwarePath, regexName), exportPath, withDependencies, preservePath: true);
@@ -794,7 +847,7 @@ namespace TiaMcpServer.Siemens
         /// '&lt;exportPath&gt;', so two blocks of the same name in different groups overwrite
         /// each other. Skip-and-continue, like <see cref="ExportSources"/>.
         /// </summary>
-        public GeneratedSourcesResult ExportSourceBlocks(string softwarePath, string groupPath, string exportPath, bool withDependencies = false, bool preservePath = false)
+        public GeneratedSourcesResult ExportSourceBlocks(string softwarePath, string groupPath, string exportPath, bool withDependencies = false, bool preservePath = false, int startAt = 0, TimeSpan? budget = null)
         {
             return Operation.Run(_logger, nameof(ExportSourceBlocks), PortalErrorCode.ExportFailed,
                 () =>
@@ -815,7 +868,7 @@ namespace TiaMcpServer.Siemens
                     var blocks = new List<PlcBlock>();
                     GetBlocksRecursive(group, blocks);
 
-                    var result = new GeneratedSourcesResult { Directory = exportPath };
+                    var result = new GeneratedSourcesResult { Directory = exportPath, StartAt = Math.Max(0, startAt), Budget = budget };
 
                     GenerateBlocks(result, sourceGroup, blocks, exportPath, withDependencies, preservePath);
 
@@ -833,7 +886,7 @@ namespace TiaMcpServer.Siemens
         /// An empty <paramref name="groupPath"/> means the 'PLC data types' root. See
         /// <see cref="ExportSourceBlocks"/> for the effect of <paramref name="preservePath"/>.
         /// </summary>
-        public GeneratedSourcesResult ExportSourceTypes(string softwarePath, string groupPath, string exportPath, bool withDependencies = false, bool preservePath = false)
+        public GeneratedSourcesResult ExportSourceTypes(string softwarePath, string groupPath, string exportPath, bool withDependencies = false, bool preservePath = false, int startAt = 0, TimeSpan? budget = null)
         {
             return Operation.Run(_logger, nameof(ExportSourceTypes), PortalErrorCode.ExportFailed,
                 () =>
@@ -854,7 +907,7 @@ namespace TiaMcpServer.Siemens
                     var types = new List<PlcType>();
                     GetTypesRecursive(group, types);
 
-                    var result = new GeneratedSourcesResult { Directory = exportPath };
+                    var result = new GeneratedSourcesResult { Directory = exportPath, StartAt = Math.Max(0, startAt), Budget = budget };
 
                     GenerateTypes(result, sourceGroup, types, exportPath, withDependencies, preservePath);
 
@@ -877,6 +930,11 @@ namespace TiaMcpServer.Siemens
         {
             foreach (var block in blocks)
             {
+                if (!result.InPage())
+                {
+                    continue;
+                }
+
                 var blockPath = GetBlockPath(block);
                 var (extension, reason) = BlockSourceExtension(block);
 
@@ -917,6 +975,11 @@ namespace TiaMcpServer.Siemens
         {
             foreach (var type in types)
             {
+                if (!result.InPage())
+                {
+                    continue;
+                }
+
                 var typePath = GetTypePath(type);
 
                 if (Skip(result, "type", typePath, type.IsConsistent, type.IsKnowHowProtected))
@@ -1789,6 +1852,9 @@ namespace TiaMcpServer.Siemens
     {
         public string Directory { get; set; } = string.Empty;
 
+        /// <summary>Set when the run stopped on time: the position (blocks, types, tag tables, watch tables) to pass as 'startAt'.</summary>
+        public int? NextStartAt { get; set; }
+
         /// <summary>Objects written per area: blocks, types, tagTables, watchTables.</summary>
         public Dictionary<string, int> Written { get; set; } = new Dictionary<string, int>();
 
@@ -1831,6 +1897,40 @@ namespace TiaMcpServer.Siemens
         private const string TypeExtension = ".udt";
 
         public string Directory { get; set; } = string.Empty;
+
+        /// <summary>Set when the run stopped on time: the list position to pass as 'startAt'.</summary>
+        public int? NextStartAt { get; set; }
+
+        /// <summary>List position (blocks first, then types) this run starts at.</summary>
+        internal int StartAt { get; set; }
+
+        /// <summary>Time after which the run stops at the next object; null = no limit.</summary>
+        internal TimeSpan? Budget { get; set; }
+
+        private readonly System.Diagnostics.Stopwatch _clock = System.Diagnostics.Stopwatch.StartNew();
+        private int _position;
+
+        /// <summary>
+        /// Counts one object of the list and tells whether this run handles it: false before
+        /// 'StartAt', and from the first object after the budget is spent (then NextStartAt is set).
+        /// </summary>
+        internal bool InPage()
+        {
+            var position = _position++;
+
+            if (NextStartAt.HasValue || position < StartAt)
+            {
+                return false;
+            }
+
+            if (Budget.HasValue && _clock.Elapsed > Budget.Value)
+            {
+                NextStartAt = position;
+                return false;
+            }
+
+            return true;
+        }
 
         public List<GeneratedSource> Files { get; set; } = new List<GeneratedSource>();
 

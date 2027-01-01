@@ -144,6 +144,14 @@ namespace TiaMcpServer.Siemens
             return Current != null;
         }
 
+        /// <summary>
+        /// True when the attached instance of this request has a project or session open.
+        /// </summary>
+        public bool HasOpenProject()
+        {
+            return Current != null && _project != null;
+        }
+
         public bool DisconnectPortal()
         {
             _logger?.LogInformation("Disconnecting from TIA Portal...");

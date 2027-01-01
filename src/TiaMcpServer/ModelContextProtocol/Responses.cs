@@ -510,6 +510,9 @@ namespace TiaMcpServer.ModelContextProtocol
         public IEnumerable<ResponseTypeInfo>? Items { get; set; }
         public IEnumerable<ResponseTypeInfo>? Inconsistent { get; set; }
         public IEnumerable<string>? Failures { get; set; }
+
+        /// <summary>Set when the export stopped on time: pass it as 'startAt' to continue.</summary>
+        public int? NextStartAt { get; set; }
     }
 
     public class ResponseExportAsDocuments : ResponseMessage
@@ -520,6 +523,9 @@ namespace TiaMcpServer.ModelContextProtocol
     {
         public IEnumerable<ResponseBlockInfo>? Items { get; set; }
         public IEnumerable<string>? Failures { get; set; }
+
+        /// <summary>Set when the export stopped on time: pass it as 'startAt' to continue.</summary>
+        public int? NextStartAt { get; set; }
     }
 
     public class ResponseImportFromDocuments : ResponseMessage
@@ -577,6 +583,9 @@ namespace TiaMcpServer.ModelContextProtocol
 
         /// <summary>Types that failed to export, one entry per type, with the reason.</summary>
         public IEnumerable<string>? Failures { get; set; }
+
+        /// <summary>Set when the export stopped on time: pass it as 'startAt' to continue.</summary>
+        public int? NextStartAt { get; set; }
     }
 
     public class ResponseImportTypeFromDocuments : ResponseMessage
@@ -784,6 +793,9 @@ namespace TiaMcpServer.ModelContextProtocol
         public IEnumerable<string>? Skipped { get; set; }
 
         public IEnumerable<string>? Failures { get; set; }
+
+        /// <summary>Set when the run stopped on time: pass it as 'startAt' to continue.</summary>
+        public int? NextStartAt { get; set; }
     }
 
     /// <summary>One external source file written by a Generate* tool.</summary>
@@ -835,6 +847,9 @@ namespace TiaMcpServer.ModelContextProtocol
 
         /// <summary>Objects that failed to generate, with the reason.</summary>
         public IEnumerable<string>? Failures { get; set; }
+
+        /// <summary>Set when the run stopped on time: pass it as 'startAt' to continue.</summary>
+        public int? NextStartAt { get; set; }
     }
 
     public class ResponsePlcSummary : ResponseMessage
