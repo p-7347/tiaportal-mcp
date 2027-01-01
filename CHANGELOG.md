@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added (HMI bulk tag dynamization, owner's OK 2027-01-01)
+
+- `SetHmiTagDynamizations` (write, new tool): the same property of many WinCC Unified screen items follows its own HMI tag, in one call and one transaction. Items by `itemRegex` with the tag name built from its groups (`tagName` 'Diag_U{$1}_Process{$2}') or by an `items` list; one shared `mapping`, `formula` or `mappingFromItem` (copy one item's range table to all). Every item is checked first; `preview` lists item -> tag before/after without writing; one .json backup of the previous dynamizations; reports write time per item; stops after about 40 s with the items left in `notDone`. For the case where TIA's multi-select edit overwrote every selected item's tag.
+
 ### Added (drive parameters write, owner's OK 2026-12-29)
 
 - `SetDriveParameters` (write, new tool): change SINAMICS p parameters of Startdrive drives in the offline project only (`DriveParameter.Value`), same values on one or many drives (`devicePaths`, `deviceRegex`, `axes`). Every value is checked on every drive first (type, min/max, enum label -> code, r parameters refused); one problem = nothing changed. Old values saved as .tsv in the backup folder; a refused write puts back the values already written; values TIA rounds or limits are reported. Nothing online, nothing downloaded.

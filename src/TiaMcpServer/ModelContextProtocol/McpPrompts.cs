@@ -2355,6 +2355,18 @@ Use the SetHmiTagDynamization tool with these parameters:
 - tagName: {tagName}{OptionalParameter("mapping", mapping)}{OptionalParameter("formula", formula)}";
         }
 
+        [McpServerPrompt(Name = "SetHmiTagDynamizations"), Description("Bind the same property of many WinCC Unified screen items to their own tags")]
+        public static string SetHmiTagDynamizations(string softwarePath, string screenName, string propertyName, string itemRegex = "", string tagName = "", string items = "", string? mapping = null, string? formula = null, string? mappingMode = null, string mappingFromItem = "", bool preview = false)
+        {
+            return $@"Bind the same property of many WinCC Unified screen items to their own HMI tags, e.g. status lamps, with one shared mapping table. Open the screen tab in TIA Portal first (binding is several times faster then) and run with preview true first to check the item -> tag list.
+
+Use the SetHmiTagDynamizations tool with these parameters:
+- softwarePath: {softwarePath}
+- screenName: {screenName}
+- propertyName: {propertyName}{OptionalParameter("itemRegex", itemRegex)}{OptionalParameter("tagName", tagName)}{OptionalParameter("items", items)}{OptionalParameter("mapping", mapping)}{OptionalParameter("formula", formula)}{OptionalParameter("mappingMode", mappingMode)}{OptionalParameter("mappingFromItem", mappingFromItem)}
+- preview: {preview}";
+        }
+
         [McpServerPrompt(Name = "SetHmiScriptDynamization"), Description("Compute a screen item property with a script")]
         public static string SetHmiScriptDynamization(string softwarePath, string screenName, string itemName, string propertyName, string scriptCode, string triggerType = "", string triggerTags = "", string triggerCycle = "", string globalDefinitionCode = "")
         {

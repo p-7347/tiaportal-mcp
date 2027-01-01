@@ -328,70 +328,81 @@ namespace TiaMcpServer.Siemens
 
                     var result = Prepare(item, propertyName, existing, nameof(SetHmiTagDynamization), screenName);
 
-                    var dynamization = existing as TagDynamization ?? item.Dynamizations.Create<TagDynamization>(propertyName);
-                    dynamization.Tag = tagName;
-
-                    if (entries != null)
-                    {
-                        // IsFormulaSelected is only written when it changes: a Unified Comfort panel
-                        // refuses the setter even for 'false' ("Property is not supported on current
-                        // device", live 2026-10-19), and that would abort the whole transaction.
-                        var converter = dynamization.ValueConverter;
-                        if (converter.IsFormulaSelected)
-                        {
-                            converter.IsFormulaSelected = false;
-                        }
-
-                        var table = converter.MappingTable;
-
-                        // 'replace' clears the table; 'add' and 'remove' drop only the entries with the
-                        // same from/to as a given one, so 'add' also changes an entry in place
-                        foreach (var old in table.Entries.ToList())
-                        {
-                            if (mode == "replace" || (old is MappingTableEntryRange range && entries.Any(e => SameBound(range.From, e.From) && SameBound(range.To, e.To))))
-                            {
-                                old.Delete();
-                            }
-                        }
-
-                        if (entries.Count > 0 && mode != "remove")
-                        {
-                            table.ConditionType = ConditionType.Range;
-
-                            foreach (var spec in entries)
-                            {
-                                var entry = table.Entries.Create<MappingTableEntryRange>();
-                                entry.From = spec.From!;
-                                entry.To = spec.To!;
-                                entry.Value = spec.Value;
-
-                                if (spec.Flashing)
-                                {
-                                    entry.Flashing = true;
-                                    if (spec.AlternateValue != null) entry.AlternateValue = spec.AlternateValue;
-                                    if (spec.FlashingRate.HasValue) entry.FlashingRate = spec.FlashingRate.Value;
-                                }
-                            }
-                        }
-                    }
-                    else if (!string.IsNullOrEmpty(formula))
-                    {
-                        try
-                        {
-                            dynamization.ValueConverter.IsFormulaSelected = true;
-                            dynamization.ValueConverter.Formula = formula;
-                        }
-                        catch (Exception ex) when (ex is not PortalException)
-                        {
-                            throw new PortalException(PortalErrorCode.NotSupported,
-                                $"TIA Portal refused a formula for '{itemName}.{propertyName}': {Operation.DescribeChain(ex).TrimEnd('.')}. " +
-                                "Some panels support no value converter formula; use 'mapping' or 'SetHmiScriptDynamization' instead.", null, ex);
-                        }
-                    }
+                    WriteTagDynamization(item, propertyName, existing, tagName, entries, formula, mode);
 
                     return Finish(result, item, propertyName);
                 },
                 ("softwarePath", softwarePath), ("screenName", screenName), ("itemName", itemName), ("propertyName", propertyName));
+        }
+
+        /// <summary>
+        /// The write part of SetHmiTagDynamization, shared with SetHmiTagDynamizations: binds the tag
+        /// (null keeps the bound one) and applies 'entries' (mode replace/add/remove) or 'formula'.
+        /// Everything that can be checked must be checked before: an exception here undoes the call.
+        /// </summary>
+        private static void WriteTagDynamization(HmiScreenItemBase item, string propertyName, DynamizationBase? existing,
+            string? tagName, List<RangeEntrySpec>? entries, string? formula, string mode)
+        {
+            var dynamization = existing as TagDynamization ?? item.Dynamizations.Create<TagDynamization>(propertyName);
+            if (!string.IsNullOrEmpty(tagName)) dynamization.Tag = tagName;
+
+            if (entries != null)
+            {
+                // IsFormulaSelected is only written when it changes: a Unified Comfort panel
+                // refuses the setter even for 'false' ("Property is not supported on current
+                // device", live 2026-10-19), and that would abort the whole transaction.
+                var converter = dynamization.ValueConverter;
+                if (converter.IsFormulaSelected)
+                {
+                    converter.IsFormulaSelected = false;
+                }
+
+                var table = converter.MappingTable;
+
+                // 'replace' clears the table; 'add' and 'remove' drop only the entries with the
+                // same from/to as a given one, so 'add' also changes an entry in place
+                foreach (var old in table.Entries.ToList())
+                {
+                    if (mode == "replace" || (old is MappingTableEntryRange range && entries.Any(e => SameBound(range.From, e.From) && SameBound(range.To, e.To))))
+                    {
+                        old.Delete();
+                    }
+                }
+
+                if (entries.Count > 0 && mode != "remove")
+                {
+                    table.ConditionType = ConditionType.Range;
+
+                    foreach (var spec in entries)
+                    {
+                        var entry = table.Entries.Create<MappingTableEntryRange>();
+                        entry.From = spec.From!;
+                        entry.To = spec.To!;
+                        entry.Value = spec.Value;
+
+                        if (spec.Flashing)
+                        {
+                            entry.Flashing = true;
+                            if (spec.AlternateValue != null) entry.AlternateValue = spec.AlternateValue;
+                            if (spec.FlashingRate.HasValue) entry.FlashingRate = spec.FlashingRate.Value;
+                        }
+                    }
+                }
+            }
+            else if (!string.IsNullOrEmpty(formula))
+            {
+                try
+                {
+                    dynamization.ValueConverter.IsFormulaSelected = true;
+                    dynamization.ValueConverter.Formula = formula;
+                }
+                catch (Exception ex) when (ex is not PortalException)
+                {
+                    throw new PortalException(PortalErrorCode.NotSupported,
+                        $"TIA Portal refused a formula for '{item.Name}.{propertyName}': {Operation.DescribeChain(ex).TrimEnd('.')}. " +
+                        "Some panels support no value converter formula; use 'mapping' or 'SetHmiScriptDynamization' instead.", null, ex);
+                }
+            }
         }
 
         /// <summary>
