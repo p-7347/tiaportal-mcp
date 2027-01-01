@@ -113,16 +113,12 @@ namespace TiaMcpServer.Siemens
                     // V20 refuses most writes of InitialAddress ('Unsupported format for Initial Address', seen on
                     // 'SIMATIC S7 1200/1500'); the addresses are driver properties there, and TIA Portal rebuilds
                     // the initial address from them. So plcAddress/hmiAddress go to those properties when the driver has them.
+                    // Driver properties first: writing them rebuilds InitialAddress, so it is read only afterwards.
+                    var plcInAddress = !string.IsNullOrWhiteSpace(plcAddress) && !SetDriverAddress(connection, PlcAddressProperty, plcAddress!.Trim());
+                    var hmiInAddress = !string.IsNullOrWhiteSpace(hmiAddress) && !SetDriverAddress(connection, HmiAddressProperty, hmiAddress!.Trim());
                     var address = string.IsNullOrWhiteSpace(initialAddress) ? connection.InitialAddress : initialAddress!.Trim();
-                    if (!string.IsNullOrWhiteSpace(plcAddress) && !SetDriverAddress(connection, PlcAddressProperty, plcAddress!.Trim()))
-                    {
-                        address = ReplaceAddressPart(address, "PlcAddress", plcAddress!.Trim());
-                    }
-
-                    if (!string.IsNullOrWhiteSpace(hmiAddress) && !SetDriverAddress(connection, HmiAddressProperty, hmiAddress!.Trim()))
-                    {
-                        address = ReplaceAddressPart(address, "HostAddress", hmiAddress!.Trim());
-                    }
+                    if (plcInAddress) address = ReplaceAddressPart(address, "PlcAddress", plcAddress!.Trim());
+                    if (hmiInAddress) address = ReplaceAddressPart(address, "HostAddress", hmiAddress!.Trim());
 
                     if (!string.IsNullOrWhiteSpace(address) && !string.Equals(address, connection.InitialAddress, StringComparison.Ordinal))
                     {
