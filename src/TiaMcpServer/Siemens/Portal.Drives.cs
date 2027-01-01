@@ -83,7 +83,7 @@ namespace TiaMcpServer.Siemens
 
                                 scanned++;
                                 var name = Try(() => parameter.Name);
-                                if (string.IsNullOrEmpty(name) || meta.ContainsKey(name!))
+                                if (string.IsNullOrEmpty(name) || meta.ContainsKey(name!) || IsArrayParent(parameter))
                                 {
                                     continue;
                                 }
@@ -296,7 +296,25 @@ namespace TiaMcpServer.Siemens
             return list;
         }
 
+        /// <summary>
+        /// The parameter by name. A name without index of an indexed parameter ("p1082" with
+        /// p1082[0..n]) is the array parent, whose value is not the drive's setting and which cannot
+        /// be written; element [0] is returned instead.
+        /// </summary>
         private static DriveParameter? FindDriveParameter(List<DriveObject> objects, string name)
+        {
+            var parameter = FindDriveParameterExact(objects, name);
+            if (parameter != null && !name.Contains("[") && IsArrayParent(parameter))
+            {
+                return FindDriveParameterExact(objects, name + "[0]") ?? parameter;
+            }
+
+            return parameter;
+        }
+
+        private static bool IsArrayParent(DriveParameter parameter) => (Try(() => (int?)Convert.ToInt32(parameter.ArrayLength)) ?? 0) > 0;
+
+        private static DriveParameter? FindDriveParameterExact(List<DriveObject> objects, string name)
         {
             foreach (var driveObject in objects)
             {

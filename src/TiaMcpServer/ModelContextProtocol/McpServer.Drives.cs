@@ -2,6 +2,7 @@ using ModelContextProtocol;
 using ModelContextProtocol.Server;
 using System;
 using System.ComponentModel;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json.Nodes;
 using TiaMcpServer.Siemens;
@@ -70,6 +71,48 @@ namespace TiaMcpServer.ModelContextProtocol
             {
                 throw new McpException($"Unexpected error reading drive parameters: {ex.Message}", ex);
             }
+        }
+
+        [WriteTool]
+        [McpServerTool(Name = "SetDriveParameters", Title = "Set drive parameters (offline)", Destructive = true, Idempotent = true, OpenWorld = false),
+         Description("Use to change SINAMICS drive parameters (p numbers) in the OFFLINE project, on one drive or the same values on many, e.g. p1082 max speed of every servo drive. Startdrive drives only (S200, S210, S120, G120, ...). Every value is checked on every drive first (type, min/max, enum); one problem = nothing changed. Old values go to a .tsv file in the backup folder. Nothing is written to a drive online and nothing is downloaded")]
+        public static ResponseDriveParametersSet SetDriveParameters(
+            [Description("parameters: JSON object of parameter name to new value, e.g. {\"p1082\": 1500, \"p1121[0]\": 0.5}; enum parameters also take the label text shown by 'GetDriveParameters'")] string parameters,
+            [Description("devicePaths: comma-separated drive device names, e.g. 'SINAMICS S_1,SINAMICS S_2'")] string devicePaths = "",
+            [Description("deviceRegex: optional regular expression on drive device names, e.g. '^SINAMICS S_'")] string deviceRegex = "",
+            [Description("axes: comma-separated technology object names whose connected drive to change, e.g. 'SM118' (needs softwarePath)")] string axes = "",
+            [Description("softwarePath: PLC software for 'axes', e.g. 'PLC_1'")] string softwarePath = "")
+        {
+            return Guarded(nameof(SetDriveParameters), () =>
+            {
+                var result = Portal.SetDriveParameters(softwarePath, SplitList(devicePaths), deviceRegex, SplitList(axes), ParseParameterJson(parameters), TimeSpan.FromSeconds(40));
+                var changed = result.Changes.Where(c => c.Changed).ToList();
+                var message = changed.Count == 0
+                    ? $"No change: the {result.Changes.Count} value(s) on {result.Drives.Count} drive(s) were already as given."
+                    : $"{changed.Count} value(s) written on {changed.Select(c => c.Drive).Distinct().Count()} drive(s) in the offline project" +
+                      (result.Changes.Count > changed.Count ? $" ({result.Changes.Count - changed.Count} already as given)" : string.Empty) +
+                      $". Download the drive for it to use them. {SaveHint}{BackupNote(result.Backup)}" +
+                      (result.Notes.Count > 0 ? " Notes: " + string.Join(" ", result.Notes) : string.Empty);
+
+                return new ResponseDriveParametersSet
+                {
+                    Drives = result.Drives.ToList(),
+                    Changes = changed.Take(300).Select(c => new ResponseDriveParameterChange
+                    {
+                        Drive = c.Drive,
+                        Name = c.Name,
+                        OldValue = c.OldValue,
+                        NewValue = c.NewValue,
+                        NewText = c.NewText
+                    }).ToList(),
+                    Unchanged = result.Changes.Count - changed.Count,
+                    Notes = result.Notes.Count > 0 ? result.Notes.ToList() : null,
+                    Backup = result.Backup.Path,
+                    BackupWarning = result.Backup.Warning,
+                    Message = message,
+                    Meta = changed.Count > 0 ? OkMeta() : new JsonObject { ["timestamp"] = DateTime.Now, ["success"] = true }
+                };
+            });
         }
     }
 }
