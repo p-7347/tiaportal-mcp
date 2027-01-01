@@ -92,6 +92,7 @@ namespace TiaMcpServer.Siemens
             public object Value = null!;
             public string? Old;
             public bool Switch;
+            public bool WritableNow;
         }
 
         // Attributes that unlock others; written first.
@@ -651,7 +652,7 @@ namespace TiaMcpServer.Siemens
                     }
                 }
 
-                plan.Add(new PlannedWrite { Target = t, Name = pair.Key, Value = converted, Old = oldText, Switch = SwitchAttributes.Contains(pair.Key) });
+                plan.Add(new PlannedWrite { Target = t, Name = pair.Key, Value = converted, Old = oldText, Switch = SwitchAttributes.Contains(pair.Key), WritableNow = info.AccessMode == EngineeringAttributeAccessMode.ReadWrite });
             }
         }
 
@@ -690,8 +691,13 @@ namespace TiaMcpServer.Siemens
 
             result.Backup = WriteAttributeSnapshot(toolName, plan.Select(p => p.Target).Distinct().ToList());
 
-            // switches first, then the rest, in request order
-            var ordered = plan.Where(p => p.Switch).Concat(plan.Where(p => !p.Switch)).ToList();
+            // Values that are writable now go BEFORE the switches (a switch may lock them again, e.g.
+            // restoring InputDelay then ParameterSettings=1 - live 2027-01-01), values a switch
+            // unlocks go AFTER the switches; request order otherwise.
+            var ordered = plan.Where(p => !p.Switch && p.WritableNow)
+                .Concat(plan.Where(p => p.Switch))
+                .Concat(plan.Where(p => !p.Switch && !p.WritableNow))
+                .ToList();
             foreach (var p in ordered)
             {
                 try
