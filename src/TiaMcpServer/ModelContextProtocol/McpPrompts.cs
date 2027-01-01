@@ -3363,14 +3363,13 @@ Use the CreateHmiTagTable tool with these parameters:
         }
 
         [McpServerPrompt(Name = "DeleteHmiTagTable"), Description("Delete a WinCC Unified HMI tag table")]
-        public static string DeleteHmiTagTable(string softwarePath, string tagTablePath, bool deleteTags = false)
+        public static string DeleteHmiTagTable(string softwarePath, string tagTablePath, string deleteTags = "")
         {
             return $@"Delete a WinCC Unified HMI tag table. A table with tags is refused unless deleteTags is true; the tags are saved as a .json backup first. Check with GetHmiTagUsage that nothing uses them.
 
 Use the DeleteHmiTagTable tool with these parameters:
 - softwarePath: {softwarePath}
-- tagTablePath: {tagTablePath}
-- deleteTags: {deleteTags}";
+- tagTablePath: {tagTablePath}{OptionalParameter("deleteTags", deleteTags)}";
         }
 
         [McpServerPrompt(Name = "CreateHmiTagTableGroup"), Description("Create a WinCC Unified HMI tag table group")]
@@ -3384,14 +3383,13 @@ Use the CreateHmiTagTableGroup tool with these parameters:
         }
 
         [McpServerPrompt(Name = "DeleteHmiTagTableGroup"), Description("Delete a WinCC Unified HMI tag table group")]
-        public static string DeleteHmiTagTableGroup(string softwarePath, string groupPath, bool deleteContents = false)
+        public static string DeleteHmiTagTableGroup(string softwarePath, string groupPath, string deleteContents = "")
         {
             return $@"Delete a WinCC Unified HMI tag table group. A group that is not empty is refused unless deleteContents is true; its tags are saved as a .json backup first.
 
 Use the DeleteHmiTagTableGroup tool with these parameters:
 - softwarePath: {softwarePath}
-- groupPath: {groupPath}
-- deleteContents: {deleteContents}";
+- groupPath: {groupPath}{OptionalParameter("deleteContents", deleteContents)}";
         }
 
         [McpServerPrompt(Name = "SetHmiAlarms"), Description("Create or change WinCC Unified alarms")]
